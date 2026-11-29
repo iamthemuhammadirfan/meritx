@@ -33,7 +33,7 @@ async function account(role = 'admin') {
   return { cookie: result.headers['set-cookie'][0].split(';')[0], csrf: result.json().csrf, user: result.json().user, invite };
 }
 test('anonymous visitors cannot read catalog, readiness, private images or team pages', async () => {
-  for (const url of ['/api/tenders', '/api/pursuits', '/readyz', '/api/auth/session', '/api/team', `/api/evidence/${'a'.repeat(64)}.png`]) assert.equal((await request(url)).status, 401, url);
+  for (const url of ['/api/tenders', '/api/pursuits', '/api/accounts', '/readyz', '/api/auth/session', '/api/team', `/api/evidence/${'a'.repeat(64)}.png`]) assert.equal((await request(url)).status, 401, url);
   assert.equal((await request('/')).headers.location, '/login');
   assert.equal((await request('/team')).headers.location, '/login');
   assert.equal((await request('/login')).status, 200);
@@ -77,6 +77,40 @@ test('members share one private pursuit and stale edits cannot overwrite a newer
   assert.deepEqual(reopened.json().pursuits, [saved.json().pursuit]);
   assert.equal((await request('/api/pursuits', { ...admin, ...pursue })).status, 200);
   assert.equal((await request('/pursuits/reviews.sqlite3', admin)).status, 404);
+});
+test('buyer accounts are shared privately and edits are revision checked', async () => {
+  const admin = await account();
+  const member = await account('member');
+  const details = { name: 'Test Buyer', type: 'company', city: 'Lahore', registration: 'submitted',
+    registrationUrl: 'https://example.com/vendors', contact: 'Procurement',
+    contactDetails: 'procurement@example.com', nextFollowUpOn: '2026-12-03',
+    followUp: 'Confirm the registration is complete.', notes: 'New branch.' };
+  const save = (user, body) => request('/api/accounts', { ...user, body });
+  assert.equal((await save({ cookie: admin.cookie }, details)).status, 403);
+  assert.equal((await save(admin, { ...details, nextFollowUpOn: '2026-02-30' })).status, 400);
+  assert.equal((await save(admin, { ...details, registrationUrl: 'javascript:alert(1)' })).status, 400);
+  const creation = await save(member, details);
+  assert.equal(creation.status, 201);
+  const created = creation.json().account;
+  assert.equal(created.owner, 'member');
+  assert.equal((await save(admin, { ...details, name: '  test   buyer ' })).status, 409);
+  const firstList = await request('/api/accounts', admin);
+  assert.deepEqual(firstList.json().accounts, [created]);
+  assert.equal(firstList.headers['cache-control'], 'no-store');
+  const updated = await save(admin, { ...created, registration: 'approved', nextFollowUpOn: '' });
+  assert.equal(updated.status, 200);
+  const saved = updated.json().account;
+  assert.equal(saved.owner, 'member');
+  assert.equal(saved.updatedBy, 'admin');
+  assert.equal(saved.revision, 2);
+  assert.equal(saved.nextFollowUpOn, '');
+  assert.equal((await save(member, created)).status, 409);
+  await new Promise(resolve => server.close(resolve));
+  server = createServer({ team, snapshot: path.join(dir, 'feed.json'), clock: () => now });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  port = server.address().port;
+  assert.deepEqual((await request('/api/accounts', member)).json().accounts, [saved]);
+  assert.equal((await request('/accounts/accounts.sqlite3', member)).status, 404);
 });
 test('activation is single-use and issues a secure cookie without storing plaintext credentials', async () => {
   const user = await account();

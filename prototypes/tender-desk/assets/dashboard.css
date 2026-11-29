@@ -137,7 +137,7 @@
 .mx-queue-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 17px 19px 13px; }
 .mx-queue-head h2, .mx-panel h2 { font-size: 18px; line-height: 1.25; letter-spacing: -.025em; font-weight: 750; }
 .mx-queue-head p, #mx-sort-label { margin-top: 2px; color: var(--muted); font-size: 14px; }
-.mx-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(155px, 210px); gap: 10px; padding: 0 19px; }
+.mx-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(155px, 210px) minmax(125px, 160px); gap: 10px; padding: 0 19px; }
 .mx-search, .mx-toolbar select { min-height: 40px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
 .mx-search { display: flex; align-items: center; gap: 9px; padding: 0 11px; color: var(--muted); }
 .mx-search svg { flex-shrink: 0; }
@@ -249,6 +249,42 @@
 .mx-pursuit-decision { padding: 3px 8px; border-radius: 5px; color: var(--blue); background: var(--blue-wash); font-size: 13px; font-weight: 700; }
 .mx-pursuit-decision[data-decision='hold'] { color: var(--orange); background: var(--orange-wash); }
 .mx-pursuit-decision[data-decision='no-bid'] { color: var(--muted); background: var(--muted-surface); }
+
+.mx-accounts-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 0 19px 14px; }
+.mx-accounts-toolbar .mx-search { flex: 1 1 240px; }
+.mx-buyer-row {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .75fr) minmax(0, 1fr); gap: 10px 18px;
+  padding: 14px 19px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.mx-buyer-row h3 { font-weight: 750; }
+.mx-buyer-row p { margin-top: 3px; color: var(--muted); font-size: 14px; }
+.mx-buyer-field-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; }
+.mx-registration { display: inline-block; padding: 2px 8px; border-radius: 5px; color: var(--muted); background: var(--muted-surface); font-size: 14px; font-weight: 650; }
+.mx-registration:is([data-registration='submitted'], [data-registration='in-progress']) { color: var(--blue); background: var(--blue-wash); }
+.mx-registration[data-registration='approved'] { color: var(--teal); background: var(--teal-wash); }
+.mx-registration[data-registration='declined'] { color: var(--orange); background: var(--orange-wash); }
+.mx-vendor-link { display: block; width: fit-content; margin-top: 4px; font-size: 14px; }
+.mx-next-step[data-due='true'] strong { color: var(--orange); }
+.mx-accounts-status:not(:empty), .mx-accounts-retry { margin: 9px 19px 13px; }
+.mx-accounts-status { color: var(--muted); }
+.mx-account-dialog {
+  position: fixed; inset: 0; width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0;
+  overflow-y: auto; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); background: var(--surface); box-shadow: 0 18px 60px #171a2440;
+}
+.mx-account-dialog::backdrop { background: #171a2470; }
+.mx-account-dialog-head { padding: 16px 19px; border-bottom: 1px solid var(--line); background: var(--muted-surface); }
+.mx-account-dialog-head h2 { font: 750 20px/1.2 Manrope, sans-serif; }
+.mx-account-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 14px; min-width: 0; padding: 15px 19px; border: 0; }
+.mx-account-fields label { display: grid; align-content: start; gap: 3px; color: var(--ink); font-size: 14px; font-weight: 650; }
+.mx-account-fields :is(input, select, textarea) {
+  min-width: 0; width: 100%; min-height: 38px; padding: 5px 7px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--surface); color: var(--ink); font: 16px/1.4 'Source Sans 3', sans-serif;
+}
+.mx-account-fields textarea { resize: vertical; }
+.mx-account-wide { grid-column: 1 / -1; }
+.mx-account-dialog-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 19px; border-top: 1px solid var(--line); }
+.mx-account-dialog-actions p { flex: 1 1 180px; color: var(--orange); font-size: 14px; }
+.mx-account-dialog-actions p:empty { display: none; }
 .mx-review-source { display: grid; gap: 6px; margin-bottom: 14px; color: var(--muted); }
 .mx-review-source summary { color: var(--blue); font-weight: 650; }
 .mx-review-source .mx-source-strip { margin-top: 8px; }
@@ -309,6 +345,9 @@
   .mx-queue-head, .mx-tender { padding-inline: 11px; }
   .mx-toolbar, .mx-filterbar { padding-inline: 11px; }
   .mx-toolbar { grid-template-columns: 1fr; }
+  .mx-buyer-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-inline: 11px; }
+  .mx-buyer-row > :first-child { grid-column: 1 / -1; }
+  .mx-accounts-toolbar { padding-inline: 11px; }
   .mx-queue-labels { display: none; }
   .mx-tender { grid-template-columns: minmax(0, 1fr) auto 38px; gap: 5px 6px; padding-block: 11px; }
   .mx-row { grid-column: 1 / span 2; }
@@ -321,6 +360,7 @@
 }
 
 @media (max-width: 390px) {
+  .mx-account-fields { grid-template-columns: 1fr; }
   .mx-content { padding-inline: 12px; }
   .mx-feed-state { flex-wrap: wrap; }
 }

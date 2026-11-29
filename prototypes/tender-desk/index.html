@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <meta name="description" content="MeritX Tender Desk for official tender notices and newspaper candidates.">
+  <meta name="description" content="MeritX Tender Desk for procurement notices, bid reviews and buyer accounts.">
   <meta name="theme-color" content="#f3f5f8">
   <title>MeritX Tender Desk</title>
   <link rel="stylesheet" href="/assets/heroui.bundle.css?v=hero-workspace-3">
   <link rel="stylesheet" href="/assets/workspace.css?v=hero-workspace-3">
-  <link rel="stylesheet" href="/assets/dashboard.css?v=pursuits-1">
+  <link rel="stylesheet" href="/assets/dashboard.css?v=accounts-1">
   <script src="/assets/appearance.js?v=hero-workspace-3" defer></script>
   <script src="/assets/lucide-0.468.0.min.js" defer></script>
 </head>
@@ -27,6 +27,7 @@
         <button class="cursor-interaction" data-view="changes"><i data-lucide="bell" aria-hidden="true"></i>Changes<span class="mx-nav-count" id="mx-changes-count">0</span></button>
         <div class="mx-nav-label">Workspace</div>
         <button class="cursor-interaction" data-view="pursuits"><i data-lucide="clipboard-check" aria-hidden="true"></i>Pursuits</button>
+        <button class="cursor-interaction" data-view="accounts"><i data-lucide="contact-round" aria-hidden="true"></i>Accounts</button>
         <button class="cursor-interaction" data-view="sources"><i data-lucide="radio" aria-hidden="true"></i>Sources</button>
         <button class="cursor-interaction" data-view="review"><i data-lucide="newspaper" aria-hidden="true"></i>Newspaper review</button>
         <button class="cursor-interaction" data-view="profile"><i data-lucide="building-2" aria-hidden="true"></i>Company profile</button>
@@ -42,7 +43,7 @@
       </header>
       <main class="mx-content" id="mx-main" tabindex="-1">
         <div class="mx-heading">
-          <div><h1 id="mx-page-title">Tender overview</h1><p class="mx-subtitle" id="mx-page-subtitle">Federal and Punjab notices, with Lahore first.</p></div>
+          <div><h1 id="mx-page-title">Tender overview</h1><p class="mx-subtitle" id="mx-page-subtitle">Government, NGO and UN procurement notices, with Lahore first.</p></div>
           <div class="mx-heading-actions">
             <div class="mx-date"><i data-lucide="calendar-days" aria-hidden="true"></i><time id="mx-date"></time></div>
             <button type="button" class="button button--outline button--sm mx-refresh" id="mx-refresh"><i data-lucide="refresh-cw" aria-hidden="true"></i>Refresh feed</button>
@@ -80,6 +81,7 @@
           <div class="mx-toolbar">
             <label class="mx-search"><i data-lucide="search" aria-hidden="true"></i><input id="mx-search" type="search" aria-label="Search official tenders" placeholder="Search tenders, cities or services…"></label>
             <select id="mx-category" aria-label="Service area"><option value="relevant">MeritX service areas</option><option value="all">All collected notices</option><option>IT equipment</option><option>Networking</option><option>CCTV</option><option>Software</option><option>IT support</option></select>
+            <select id="mx-buyer-type" aria-label="Buyer type"><option value="all">All buyer types</option><option value="government">Government</option><option value="ngo">NGOs</option><option value="un">UN agencies</option></select>
           </div>
           <div class="mx-filterbar">
             <label class="mx-priority"><input id="mx-ads-only" type="checkbox"> With advertisement evidence</label>
@@ -92,7 +94,7 @@
           <div class="mx-results" id="mx-results"></div>
         </section>
         <section id="mx-sources-view" class="mx-panel" hidden aria-label="Tender sources">
-          <h2>Source coverage</h2><p>Federal EPADS and selected official Punjab sources. Each source shows its own freshness and connection status.</p>
+          <h2>Source coverage</h2><p>Collection status and freshness for each procurement source.</p>
           <div id="mx-pilot" class="mx-pilot" hidden></div>
           <div id="mx-source-list"></div>
         </section>
@@ -101,6 +103,41 @@
           <p id="mx-pursuits-status" role="status"></p>
           <div id="mx-pursuits-list" class="mx-pursuits-list"></div>
           <button type="button" class="button button--outline button--sm" data-retry-pursuits hidden>Retry loading reviews</button>
+        </section>
+        <section id="mx-accounts-view" class="mx-queue" hidden aria-label="Buyer accounts">
+          <header class="mx-queue-head">
+            <div><h2>Buyer accounts</h2><p id="mx-accounts-count" aria-live="polite"></p></div>
+            <button class="button button--primary button--sm" id="mx-add-account" type="button">Add account</button>
+          </header>
+          <div class="mx-accounts-toolbar">
+            <label class="mx-search"><i data-lucide="search" aria-hidden="true"></i><input id="mx-account-search" type="search" aria-label="Search accounts" maxlength="160" placeholder="Search accounts, cities or contacts…"></label>
+            <label class="mx-priority"><input id="mx-follow-ups-due" type="checkbox"> Follow-ups due</label>
+          </div>
+          <div id="mx-accounts-list" class="mx-accounts-list"></div>
+          <p id="mx-accounts-status" class="mx-accounts-status" role="status"></p>
+          <button id="mx-retry-accounts" class="button button--outline button--sm mx-accounts-retry" type="button" hidden>Retry loading accounts</button>
+          <dialog class="mx-account-dialog" id="mx-account-dialog" aria-labelledby="mx-account-dialog-title">
+            <form id="mx-account-form">
+              <header class="mx-account-dialog-head"><h2 id="mx-account-dialog-title">Add account</h2></header>
+              <fieldset class="mx-account-fields">
+                <label>Organization name<input name="name" maxlength="160" required autofocus></label>
+                <label>Organization type<select name="type"><option value="company">Private company</option><option value="ngo">NGO</option><option value="un">UN agency</option></select></label>
+                <label>City<input name="city" maxlength="100"></label>
+                <label>Procurement contact<input name="contact" maxlength="160"></label>
+                <label>Work email or phone<input name="contactDetails" maxlength="240"></label>
+                <label>Vendor registration<select name="registration"><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="declined">Declined</option><option value="not-required">Not required</option></select></label>
+                <label class="mx-account-wide">Vendor portal link<input name="registrationUrl" type="url" maxlength="600" placeholder="https://"></label>
+                <label>Follow-up date<input name="nextFollowUpOn" type="date"></label>
+                <label>Next action<input name="followUp" maxlength="500"></label>
+                <label class="mx-account-wide">Notes<textarea name="notes" rows="3" maxlength="1500"></textarea></label>
+              </fieldset>
+              <footer class="mx-account-dialog-actions">
+                <p id="mx-account-save-status" role="alert"></p>
+                <button type="button" id="mx-cancel-account" class="button button--outline">Cancel</button>
+                <button type="submit" class="button button--primary">Save account</button>
+              </footer>
+            </form>
+          </dialog>
         </section>
         <section id="mx-profile-view" class="mx-panel" hidden aria-label="Company profile deferred">
           <h2>Company details</h2><p>The brief already focuses on MeritX’s service areas. Add your supporting details when you are ready to check eligibility against individual tenders.</p>
@@ -113,6 +150,7 @@
 </div>
 <div id="mx-tender-sheet"></div>
 <script src="/assets/tender-details.bundle.js?v=pursuits-1" defer></script>
-<script src="/assets/dashboard.js?v=pursuits-1" defer></script>
+<script src="/assets/accounts.js?v=accounts-1" defer></script>
+<script src="/assets/dashboard.js?v=accounts-1" defer></script>
 </body>
 </html>

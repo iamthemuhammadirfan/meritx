@@ -6,6 +6,7 @@ browser session, paid data source or API key is needed for these connectors.
 """
 
 import argparse
+import ast
 from datetime import datetime, timedelta
 import fcntl
 import hashlib
@@ -30,9 +31,13 @@ OFFICIAL_RUN_HOUR = 6
 AGENT = 'MeritXTenderDesk/1.0 (+https://tenders.meritxsc.com/)'
 ALLOWED_HOSTS = {'epads.gov.pk', 'www.epads.gov.pk', 'pa.epads.gov.pk',
                  'pitb.gov.pk', 'www.pitb.gov.pk', 'eproc.punjab.gov.pk', 'ep.punjab.gov.pk',
-                 'epms.ppra.gov.pk'}
+                 'epms.ppra.gov.pk', 'islamic-relief.org.pk', 'shifafoundation.org', 'pakistan.iom.int'}
+MINIMUM_DELAYS = {'islamic-relief.org.pk': 10}
 PRESS_LIST = 'https://epms.ppra.gov.pk/public/tenders/active-tenders'
 PRESS_DETAIL = '/public/tenders/tender-details/'
+ISLAMIC_RELIEF = 'https://islamic-relief.org.pk/tenders/'
+SHIFA = 'https://shifafoundation.org/tender-notice/'
+IOM = 'https://pakistan.iom.int/procurement-opportunities'
 DATE_PATTERN = r'(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+[A-Za-z]+\s+\d{1,2},\s+\d{4}\s+\d{1,2}:\d{2}\s*[AP]M'
 RULES = {
     'IT equipment': r'\b(?:laptops?|desktops?|computers?|workstations?|servers?|printers?|scanners?|tablets?|it hardware|it equipment|san storage|data cent(?:er|re))\b',
@@ -54,6 +59,12 @@ SOURCES = [
      'coverage': 'The central portal is being checked for availability. Its notices are not included yet.'},
     {'key': 'federal-print', 'name': 'Federal PPRA advertisements', 'region': 'Federal',
      'url': PRESS_LIST, 'coverage': 'Official advertisement copies attached to selected current PPRA notices. Publisher and edition coverage is not established.'},
+    {'key': 'ngo-islamic-relief', 'name': 'Islamic Relief Pakistan', 'region': 'Pakistan', 'buyerType': 'ngo',
+     'url': ISLAMIC_RELIEF, 'coverage': 'Issuer tender table and document links. Check the tender pack for deadlines.'},
+    {'key': 'ngo-shifa', 'name': 'Shifa Foundation', 'region': 'Pakistan', 'buyerType': 'ngo',
+     'url': SHIFA, 'coverage': 'Issuer-published tenders and supplier prequalification notices.'},
+    {'key': 'un-iom', 'name': 'IOM Pakistan', 'region': 'Pakistan', 'buyerType': 'un',
+     'url': IOM, 'coverage': 'Open notices in the IOM Pakistan country-office listing.'},
 ]
 
 
@@ -82,7 +93,7 @@ def configure_logging(log_file=None):
 
 def parse_date(value):
     value = clean(value)
-    for pattern in ('%A, %B %d, %Y %I:%M %p', '%b %d, %Y', '%B %d, %Y', '%Y-%m-%d'):
+    for pattern in ('%A, %B %d, %Y %I:%M %p', '%b %d, %Y', '%B %d, %Y', '%d %b %Y', '%d %B %Y', '%Y-%m-%d'):
         try:
             parsed = datetime.strptime(value, pattern)
             return parsed.replace(tzinfo=PKT).isoformat() if '%I' in pattern else parsed.date().isoformat()
@@ -160,7 +171,9 @@ class Client:
     def raw(self, url, timeout=20):
         safe_url(url)
         host = urlsplit(url).hostname
-        time.sleep(max(0, 0.65 - (time.monotonic() - self.last_request.get(host, 0))))
+        policy = self.robots.get(host)
+        delay = max(0.65, MINIMUM_DELAYS.get(host, 0), (policy.crawl_delay(AGENT) or 0) if policy else 0)
+        time.sleep(max(0, delay - (time.monotonic() - self.last_request.get(host, 0))))
         self.last_request[host] = time.monotonic()
         request = Request(url, headers={'User-Agent': AGENT, 'Accept': 'text/html,text/plain;q=0.9'})
         with self.opener.open(request, timeout=timeout) as response:
@@ -534,6 +547,123 @@ def friendly_error(error):
     return clean(str(error))[:220] + '. Previous results retained.'
 
 
+def partner_record(source, identity, title, reference=None, published=None, closing=None,
+                   procurement_type='Tender', documents=None):
+    identifier = hashlib.sha256(identity.casefold().encode()).hexdigest()[:20]
+    return {
+        'id': source['key'].upper() + '-' + identifier, 'sourceKey': source['key'],
+        'title': title, 'reference': reference, 'buyer': source['name'], 'region': source['region'],
+        'buyerType': source['buyerType'], 'sourceUrl': source['url'], 'publishedAt': published,
+        'closingAt': closing, 'datePrecision': 'unknown' if not closing else 'date' if len(closing) == 10 else 'time',
+        'procurementType': procurement_type, 'amendmentFlag': False,
+        'documents': documents or [], 'location': infer_location(title, ''),
+    }
+
+
+def issuer_documents(cell, source_url):
+    documents = {}
+    host = urlsplit(source_url).hostname
+    for link in cell.select('a[href]')[:16]:
+        url = urljoin(source_url, link['href'])
+        try:
+            if urlsplit(url).hostname == host:
+                documents.setdefault(safe_url(url), clean(link.get_text(' ', strip=True)) or 'Official document')
+        except ValueError:
+            continue
+    return [{'url': url, 'label': label} for url, label in documents.items()]
+
+
+def parse_islamic_relief(html, source):
+    table = BeautifulSoup(html, 'html.parser').select_one('#tablepress-11')
+    if table is None or not table.select_one('th.column-2'):
+        raise ValueError('Islamic Relief tender table was not found')
+    records = []
+    for row in table.select('tbody tr'):
+        title_node = row.select_one('td.column-2')
+        pack = row.select_one('td.column-4')
+        title = clean(title_node.get_text(' ', strip=True)) if title_node else ''
+        if not title or pack is None:
+            raise ValueError('Islamic Relief tender row is incomplete')
+        pack_links = issuer_documents(pack, source['url'])
+        documents = issuer_documents(row, source['url'])
+        if not documents:
+            raise ValueError('Islamic Relief tender document was not found')
+        identity = (pack_links or documents)[0]['url']
+        records.append(partner_record(source, identity, title, documents=documents))
+    return records
+
+
+def parse_shifa(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    scripts = '\n'.join(script.get_text() for script in soup.select('script:not([src])'))
+    array = re.search(r'\bvar\s+tenders\s*=\s*\[(.*?)\]\s*;', scripts, re.S)
+    if not array or not soup.select_one('#shifa-tenders'):
+        raise ValueError('Shifa tender listing was not found')
+    body = array.group(1)
+    objects = list(re.finditer(r'\{([^{}]*)\}', body, re.S))
+    if body.strip() and not objects:
+        raise ValueError('Shifa tender listing could not be parsed')
+    records = []
+    for item in objects:
+        # Read the issuer's string literals without running its scripts.
+        fields = {key: ast.literal_eval(value) for key, value in re.findall(
+            r"""(?:^|,)\s*(\w+)\s*:\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")""", item[1])}
+        if not {'title', 'reference', 'advertised', 'closingDate', 'closingTime', 'viewLink', 'type'} <= fields.keys():
+            raise ValueError('Shifa tender row is incomplete')
+        published = parse_date(fields['advertised'])
+        day, time_text = fields['closingDate'], fields['closingTime']
+        if not published or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day) or not re.fullmatch(r'\d{2}:\d{2}', time_text):
+            raise ValueError('Shifa tender dates could not be read')
+        closing = datetime.fromisoformat(day + 'T' + time_text).replace(tzinfo=PKT).isoformat()
+        link = fields['viewLink']
+        if not re.fullmatch(r'https://new\.brightspyre\.com/jobs/jid/\d+', link):
+            raise ValueError('Shifa tender link could not be verified')
+        records.append(partner_record(source, fields['reference'], fields['title'], fields['reference'],
+                                      published, closing, 'Supplier prequalification' if fields['type'] == 'prequalification' else 'Tender',
+                                      [{'url': link, 'label': 'Full procurement notice'}]))
+    return records
+
+
+def parse_iom(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    heading = next((tag for tag in soup.find_all(['h2', 'h3', 'h4'])
+                    if clean(tag.get_text(' ', strip=True)).lower() == 'current notices'), None)
+    table = heading.find_next('table') if heading else None
+    if table is None or table.get('summary') != 'Listing of procurement notices':
+        raise ValueError('IOM Pakistan current notices table was not found')
+    records = []
+    for row in table.select('tbody tr'):
+        cells = row.find_all('td', recursive=False)
+        if not cells or not cells[0].get_text(strip=True):
+            continue
+        if len(cells) != 6:
+            raise ValueError('IOM Pakistan tender row is incomplete')
+        status = clean(cells[5].get_text()).lower()
+        if status in ('closed', 'cancelled', 'canceled'):
+            continue
+        if status not in ('open', 'extended', 're-advertised'):
+            raise ValueError('IOM Pakistan tender status could not be read')
+        title = clean(next(iter(cells[0].stripped_strings), ''))
+        reference, category = (clean(cell.get_text(' ', strip=True)) for cell in cells[1:3])
+        published, closing = (parse_date(re.sub(r'(?<=\d)(?:st|nd|rd|th)\b', '', clean(cell.get_text(' ', strip=True)),
+                                                flags=re.I)) for cell in cells[3:5])
+        if not (title and reference and published and closing):
+            raise ValueError('IOM Pakistan tender identity or dates could not be read')
+        records.append(partner_record(source, reference, title, reference, published, closing,
+                                      category or 'Tender', issuer_documents(cells[0], source['url'])))
+    return records
+
+
+PARTNER_PARSERS = {'ngo-islamic-relief': parse_islamic_relief, 'ngo-shifa': parse_shifa, 'un-iom': parse_iom}
+
+
+def collect_partner(client, source):
+    records = PARTNER_PARSERS[source['key']](client.get(source['url']), source)
+    if len({record['id'] for record in records}) != len(records):
+        raise ValueError('Procurement listing contains duplicate notice identities')
+    return records, {'pagesChecked': 1, 'listingComplete': True}
+
+
 def publish_feed(db, data_dir, now):
     sources = [json.loads(row['payload']) for row in db.execute('SELECT payload FROM source_state ORDER BY source_key')]
     source_map = {item['key']: item for item in sources}
@@ -552,7 +682,7 @@ def publish_feed(db, data_dir, now):
     merge_advertisements(tenders)
     feed = {'schemaVersion': 1, 'generatedAt': now,
             'schedule': {'time': f'{OFFICIAL_RUN_HOUR:02}:00', 'timezone': PKT.key, 'frequency': 'daily'},
-            'coverageNote': 'Federal EPADS, selected Punjab notices and selected official advertisement copies. Full newspaper edition coverage is pending.',
+            'coverageNote': 'Federal, selected Punjab, NGO and UN notices and selected advertisement copies. See Sources for coverage and freshness.',
             'sources': sources, 'tenders': tenders}
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='newspaper_pilot'").fetchone():
         pilot = db.execute('SELECT start_date FROM newspaper_pilot WHERE id=1').fetchone()
@@ -576,7 +706,7 @@ def publish_feed(db, data_dir, now):
                              'status': 'complete' if today > start + timedelta(days=6) else 'running',
                              'daysCollected': len(daily), 'daysExpected': 7, 'days': days,
                              'coverageNote': 'Three newspapers: Dawn national/Lahore/Islamabad pages, Jang Lahore/Rawalpindi and Express Lahore/Islamabad. Free local OCR; no uploads. Processing counts are not a guarantee that every ad was detected.'}
-            feed['coverageNote'] = 'Official sources plus a three-newspaper automatic pilot. Newspaper candidates are unverified; see Sources for dated edition coverage.'
+            feed['coverageNote'] = 'Government, selected NGO and UN notices plus the three-newspaper pilot. See Sources for coverage and freshness.'
     atomic_write(data_dir / 'feed.json', json.dumps(feed, ensure_ascii=False, separators=(',', ':')))
     return feed
 
@@ -604,6 +734,8 @@ def run(data_dir, detail_limit=120):
                         records, metadata = collect_federal(client, db, now, detail_limit)
                     elif source['key'] == 'federal-print':
                         records, metadata = collect_press(client, now)
+                    elif source['key'] in PARTNER_PARSERS:
+                        records, metadata = collect_partner(client, source)
                     else:
                         records, metadata = collect_pitb(client, now)
                     with db:

@@ -35,6 +35,7 @@ jobs:
           node --test prototypes/tender-desk/api/*.test.cjs
           MERITX_TEST_TESSDATA=/tmp/meritx-tender-tessdata /tmp/meritx-tender-tests/bin/python -m unittest discover -s prototypes/tender-desk/engine -p 'test_*.py' -v
           node --check prototypes/tender-desk/assets/dashboard.js
+          node --check prototypes/tender-desk/assets/accounts.js
           node --check prototypes/tender-desk/assets/login.js
           node --check prototypes/tender-desk/assets/team.js
       - run: npm run build

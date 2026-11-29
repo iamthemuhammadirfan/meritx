@@ -4,8 +4,9 @@ import sqlite3
 import tempfile
 import unittest
 
-from collector import (classify, connect_db, infer_location, parse_date, parse_federal,
-                       parse_pitb, parse_sbd, parse_timer_deadline, publish_feed, safe_url, update_records, SOURCES)
+from collector import (classify, connect_db, infer_location, parse_date, parse_federal, parse_iom,
+                       parse_islamic_relief, parse_pitb, parse_sbd, parse_shifa, parse_timer_deadline,
+                       publish_feed, safe_url, update_records, SOURCES)
 
 
 class CollectorTests(unittest.TestCase):
@@ -66,6 +67,45 @@ class CollectorTests(unittest.TestCase):
         for url in ('http://epads.gov.pk/', 'https://127.0.0.1/', 'https://epads.gov.pk.evil.test/', 'javascript:alert(1)', 'https://epads.gov.pk:8443/'):
             with self.assertRaises(ValueError):
                 safe_url(url)
+
+    def test_iom_lists_open_notices_and_keeps_date_only_deadlines(self):
+        source = next(source for source in SOURCES if source['key'] == 'un-iom')
+        html = '''<h3>Current Notices</h3><table summary="Listing of procurement notices"><tbody>
+        <tr><td><p>Supply of laptops</p><ul><li><a href="/files/rfq.pdf">RFQ Document</a></li>
+        <li><a href="https://elsewhere.example/notice">Untrusted link</a></li></ul></td>
+        <td>RFQ 123</td><td>Goods</td><td>16th Nov 2026</td><td>30th Nov 2026</td><td>OPEN</td></tr>
+        <tr><td>Office setup</td><td>RFQ 124</td><td>Goods</td><td>16th Nov 2026</td><td>20th Nov 2026</td><td>CLOSED</td></tr>
+        </tbody></table>'''
+        record, = parse_iom(html, source)
+        self.assertEqual(record['title'], 'Supply of laptops')
+        self.assertEqual(record['buyerType'], 'un')
+        self.assertEqual(record['closingAt'], '2026-11-30')
+        self.assertEqual(record['datePrecision'], 'date')
+        self.assertEqual(record['documents'], [{'label': 'RFQ Document', 'url': 'https://pakistan.iom.int/files/rfq.pdf'}])
+        self.assertEqual(parse_iom(html.replace('Supply of laptops', 'Laptop supply'), source)[0]['id'], record['id'])
+        with self.assertRaises(ValueError):
+            parse_iom(html.replace('OPEN', 'Unknown status'), source)
+
+    def test_ngo_sources_preserve_exact_and_unknown_deadlines(self):
+        source = next(source for source in SOURCES if source['key'] == 'ngo-islamic-relief')
+        html = '''<table id="tablepress-11"><thead><tr><th class="column-2">Procurement</th></tr></thead>
+        <tbody><tr><td class="column-2">Laptops in Lahore</td><td class="column-4">
+        <a href="/files/2026/11/laptops.pdf">Tender pack</a></td></tr></tbody></table>'''
+        record, = parse_islamic_relief(html, source)
+        self.assertEqual(record['buyerType'], 'ngo')
+        self.assertIsNone(record['closingAt'])
+        self.assertEqual(record['datePrecision'], 'unknown')
+        self.assertEqual(record['location'], {'city': 'Lahore', 'basis': 'title'})
+        source = next(source for source in SOURCES if source['key'] == 'ngo-shifa')
+        html = '''<div id="shifa-tenders"></div><script>var tenders = [{type: 'prequalification',
+          title: 'IT equipment vendor registration', reference: 'REF-123', advertised: '5 November 2026',
+          closingDate: '2026-12-10', closingTime: '11:00', viewLink: 'https://new.brightspyre.com/jobs/jid/123'
+        }];</script>'''
+        record, = parse_shifa(html, source)
+        self.assertEqual(record['procurementType'], 'Supplier prequalification')
+        self.assertEqual(record['closingAt'], '2026-12-10T11:00:00+05:00')
+        with self.assertRaises(ValueError):
+            parse_shifa(html.replace('closingDate:', 'unexpectedField:'), source)
 
     def test_amendments_and_last_good_records_survive_republication(self):
         with tempfile.TemporaryDirectory() as directory:
