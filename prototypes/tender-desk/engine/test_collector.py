@@ -4,8 +4,9 @@ import sqlite3
 import tempfile
 import unittest
 
-from collector import (classify, connect_db, infer_location, parse_date, parse_federal,
-                       parse_pitb, parse_sbd, parse_timer_deadline, publish_feed, safe_url, update_records, SOURCES)
+from collector import (classify, connect_db, infer_location, lums_document_fields, lums_epads_fields, merge_advertisements, parse_date, parse_federal, parse_iom,
+                       parse_islamic_relief, parse_ke, parse_pitb, parse_sbd, parse_shifa, parse_timer_deadline, parse_uol,
+                       preserve_buyer_type, publish_feed, safe_url, update_records, SOURCES)
 
 
 class CollectorTests(unittest.TestCase):
@@ -55,6 +56,8 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(classify('Repair of office furniture'), [])
         self.assertEqual(classify('Stone masonry work at 132KV T/Line under upgradation of GSO Network'), [])
         self.assertEqual(classify('Procurement of Computer Based Interlocking (CBI) signaling system Items'), [])
+        self.assertEqual(classify('Procurement of SWITCH LBS 11KV SF6 insulated polemount'), [])
+        self.assertEqual(classify('Tender for core switch'), [{'category': 'Networking', 'keyword': 'switch'}])
 
     def test_crm_tenders_match_software(self):
         self.assertEqual(classify('Request for Proposal for Development of AI Based Markaz CRM for IT Industry'),
@@ -66,6 +69,102 @@ class CollectorTests(unittest.TestCase):
         for url in ('http://epads.gov.pk/', 'https://127.0.0.1/', 'https://epads.gov.pk.evil.test/', 'javascript:alert(1)', 'https://epads.gov.pk:8443/'):
             with self.assertRaises(ValueError):
                 safe_url(url)
+
+    def test_iom_lists_open_notices_and_keeps_date_only_deadlines(self):
+        source = next(source for source in SOURCES if source['key'] == 'un-iom')
+        html = '''<h3>Current Notices</h3><table summary="Listing of procurement notices"><tbody>
+        <tr><td><p>Supply of laptops</p><ul><li><a href="/files/rfq.pdf">RFQ Document</a></li>
+        <li><a href="https://elsewhere.example/notice">Untrusted link</a></li></ul></td>
+        <td>RFQ 123</td><td>Goods</td><td>16th Nov 2026</td><td>30th Nov 2026</td><td>OPEN</td></tr>
+        <tr><td>Office setup</td><td>RFQ 124</td><td>Goods</td><td>16th Nov 2026</td><td>20th Nov 2026</td><td>CLOSED</td></tr>
+        </tbody></table>'''
+        record, = parse_iom(html, source)
+        self.assertEqual(record['title'], 'Supply of laptops')
+        self.assertEqual(record['buyerType'], 'un')
+        self.assertEqual(record['closingAt'], '2026-11-30')
+        self.assertEqual(record['datePrecision'], 'date')
+        self.assertEqual(record['documents'], [{'label': 'RFQ Document', 'url': 'https://pakistan.iom.int/files/rfq.pdf'}])
+        self.assertEqual(parse_iom(html.replace('Supply of laptops', 'Laptop supply'), source)[0]['id'], record['id'])
+        with self.assertRaises(ValueError):
+            parse_iom(html.replace('OPEN', 'Unknown status'), source)
+
+    def test_ngo_sources_preserve_exact_and_unknown_deadlines(self):
+        source = next(source for source in SOURCES if source['key'] == 'ngo-islamic-relief')
+        html = '''<table id="tablepress-11"><thead><tr><th class="column-2">Procurement</th></tr></thead>
+        <tbody><tr><td class="column-2">Laptops in Lahore</td><td class="column-4">
+        <a href="/files/2026/11/laptops.pdf">Tender pack</a></td></tr></tbody></table>'''
+        record, = parse_islamic_relief(html, source)
+        self.assertEqual(record['buyerType'], 'ngo')
+        self.assertIsNone(record['closingAt'])
+        self.assertEqual(record['datePrecision'], 'unknown')
+        self.assertEqual(record['location'], {'city': 'Lahore', 'basis': 'title'})
+        source = next(source for source in SOURCES if source['key'] == 'ngo-shifa')
+        html = '''<div id="shifa-tenders"></div><script>var tenders = [{type: 'prequalification',
+          title: 'IT equipment vendor registration', reference: 'REF-123', advertised: '5 November 2026',
+          closingDate: '2026-12-10', closingTime: '11:00', viewLink: 'https://new.brightspyre.com/jobs/jid/123'
+        }];</script>'''
+        record, = parse_shifa(html, source)
+        self.assertEqual(record['procurementType'], 'Supplier prequalification')
+        self.assertEqual(record['closingAt'], '2026-12-10T11:00:00+05:00')
+        with self.assertRaises(ValueError):
+            parse_shifa(html.replace('closingDate:', 'unexpectedField:'), source)
+
+    def test_private_tender_contact_is_from_the_issuer_and_deadline_retains_its_precision(self):
+        source = next(source for source in SOURCES if source['key'] == 'private-ke')
+        html = '''<a href="mailto:ariba.helpdesk@ke.com.pk">Supplier helpdesk</a>
+        <div class="tender-table-wrap"><table class="def-table"><thead><tr><th>Expiry Date</th></tr></thead><tbody>
+        <tr><td>1</td><td>P2P</td><td><a href="/notice.pdf">Doc123</a></td>
+        <td>Annual contract for printer toner cartridges</td><td>2nd December 2026</td></tr></tbody></table></div>'''
+        record, = parse_ke(html, source)
+        self.assertEqual(record['buyerType'], 'private')
+        self.assertEqual(record['closingAt'], '2026-12-02')
+        self.assertEqual(record['datePrecision'], 'date')
+        self.assertEqual(record['buyerDetails']['contactSourceUrl'], source['url'])
+        self.assertEqual(record['buyerDetails']['contactEmail'], 'ariba.helpdesk@ke.com.pk')
+        self.assertEqual(record['documents'][0]['url'], 'https://ke.com.pk/notice.pdf')
+        self.assertEqual(record['location']['basis'], 'buyer')
+        self.assertNotIn('contactEmail', parse_ke(html.replace('mailto:', 'file:'), source)[0]['buyerDetails'])
+
+    def test_lums_uses_the_submission_deadline_instead_of_bid_opening(self):
+        fields = lums_document_fields('''TENDER NO. LUMS/320/2026 DATED: 19.11.2026
+        Last Date for submission of bids 2/12/2026 till 03:00 Pm
+        Opening of bids 2/12/2026 at 03:30 Pm''')
+        self.assertEqual(fields['reference'], 'LUMS/320/2026')
+        self.assertEqual(fields['publishedAt'], '2026-11-19')
+        self.assertEqual(fields['closingAt'], '2026-12-02T15:00:00+05:00')
+        self.assertEqual(fields['deadlineBasis'], 'Official tender document, page 1')
+        self.assertNotIn('closingAt', lums_document_fields('Opening of bids 2/12/2026 at 03:30 Pm'))
+
+    def test_uol_vendor_registration_remains_distinct_from_a_dated_tender(self):
+        source = next(source for source in SOURCES if source['key'] == 'private-uol')
+        html = '''<h1><span>Welcome to</span> <span>the University of Lahore Vendor Portal</span></h1>
+        <a href="mailto:tender@its.uol.edu.pk">Tender office</a>'''
+        record, = parse_uol(html, source)
+        self.assertEqual(record['procurementType'], 'Vendor registration')
+        self.assertIsNone(record['closingAt'])
+        self.assertEqual(record['buyerDetails']['contactEmail'], 'tender@its.uol.edu.pk')
+
+    def test_private_issuer_keeps_its_type_on_an_epads_listing(self):
+        item = {'sourceKey': 'federal-epads', 'buyer': 'Lahore University of Management Sciences (LUMS)'}
+        preserve_buyer_type(item)
+        self.assertEqual(item['buyerType'], 'private')
+        self.assertEqual(item['buyerDetails']['organizationName'], 'Lahore University of Management Sciences')
+        fields = lums_epads_fields('November 17, 2026\nPhone: +92-42-555-0100, Email: procurement@lums.edu.pk',
+            'https://epads.gov.pk/opportunities/federal/procurements/190206 bids must be submitted through EPADS v2.0 on or before Friday, December 18, 2026 03:00 PM.',
+            3)
+        self.assertEqual(fields['reference'], 'P190206')
+        self.assertEqual(fields['closingAt'], '2026-12-18T15:00:00+05:00')
+        self.assertEqual(fields['contact']['contactEmail'], 'procurement@lums.edu.pk')
+        item.update(id='EPADS-P190206', reference='P190206', listed=True, closingAt=fields['closingAt'],
+                    sourceUrl=fields['portalUrl'], documents=[])
+        issuer = {'id': 'PRIVATE-LUMS-317', 'sourceKey': 'private-lums', 'portalReference': 'P190206',
+                  'listed': True, 'closingAt': fields['closingAt'],
+                  'documents': [{'url': 'https://lums.edu.pk/file.pdf'}],
+                  'buyerDetails': {**item['buyerDetails'], **fields['contact']}}
+        merge_advertisements([item, issuer])
+        self.assertTrue(issuer['listed'])
+        self.assertEqual(issuer['canonicalId'], item['id'])
+        self.assertEqual(item['documents'], [{'url': 'https://lums.edu.pk/file.pdf'}])
 
     def test_amendments_and_last_good_records_survive_republication(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -12,6 +12,12 @@ This connector scans up to 40 listing pages and reports its detail-check limit i
 
 Federal EPADS public open procurement listings and recent Punjab Information Technology Board notices are connected. Punjab's central procurement portal is currently unreachable from hosting; its availability is checked, but its notices are not represented as collected. PITB coverage is limited to recent departmental notices, up to 20 pages, stopping after three wholly expired pages. Older long-running opportunities can require a source check. Newspapers are not connected yet. Source status, last success and record provenance are visible in the dashboard.
 
+On development, the daily collector also reads Pakistan procurement listings from Islamic Relief Pakistan, Shifa Foundation and IOM Pakistan. The **Buyer type** filter selects Government, NGOs or UN agencies. Select **All collected notices** to include notices outside MeritX service areas. Open a notice to see its issuer and official links, and select **Pursue** to start a bid review. UN coverage is limited to IOM Pakistan's country-office notices. Islamic Relief's table does not publish closing dates, so verify them in the tender packs. Source errors retain the last successful records.
+
+The **Private sector** filter includes K-Electric's public supplier tenders, LUMS tender notices and the University of Lahore's IT vendor registration invitation. Sort by deadline, newest publication or buyer type. Where available, notice details show the original documents, procurement contact and its source, and supplier portal. **Track buyer** opens an account form prefilled from that evidence or opens the existing account. The Sources view also links to buyer directories and vendor portals for manual research.
+
+LUMS collection checks up to 16 public tender PDFs for publication and submission dates, using up to three pages per document. A failed document check retains the last verified dates for the same linked file. K-Electric publishes expiry dates without times on its supplier listing. University of Lahore records are labeled as vendor registration. Install the updated Python requirements before deploying this collector.
+
 Service matches use explainable title keywords for equipment, networking, CCTV, software and IT support. Electricity-grid networks and railway computer-based interlocking are excluded from these ordinary IT rules. A match is not an eligibility decision or a win prediction. Lahore in the title is distinguished from a buyer located in Lahore; buyer location does not establish the delivery site. Missing deadline times are not guessed.
 
 Company details, tenant accounts, shared shortlists, subscriptions and eligibility checks are deferred. The current shortlist stays in each browser. The catalog is publicly readable; search-indexing exclusions are not access controls. See `docs/tender-platform-plan.txt` for newspaper intake and the commercial product plan.
@@ -21,6 +27,18 @@ Company details, tenant accounts, shared shortlists, subscriptions and eligibili
 On development, select **Pursue** in a tender’s details to create a shared review. **Pursuits** reopens reviews even after a notice leaves the feed. The signed-in teammate who first pursues a tender is its recorded owner. Members can record requirements with page or clause references, add evidence notes and follow-up actions, and save a Bid, Hold or No bid decision with a reason. If the feed still carries the notice, the drawer displays its current deadline and source links.
 
 The app creates `pursuits/reviews.sqlite3` next to the private team-store file on first use. Keep the directory writable by the app account and outside document roots. Retain and back up this database independently of the feed. The Node 22 runtime needs built-in `node:sqlite` support. For the container, persist the writable `/private` directory containing `team.json` and the pursuit store.
+
+## Buyer accounts
+
+On development, **Accounts → Add account** creates a shared private record for a company, NGO or UN agency. Record the procurement contact, vendor portal and registration status, then add the next action and follow-up date. Accounts are sorted by follow-up date. **Follow-ups due** includes dates through today in Pakistan time. The signed-in teammate who creates an account is recorded as its owner.
+
+The app creates `accounts/accounts.sqlite3` next to the private team store on first use. Persist and back up this database alongside bid reviews. The app's authenticated Node release includes `api/accounts.cjs`, `api/private-db.cjs` and `assets/accounts.js`. The three new notice sources run through the existing Python collector and use its existing schedule.
+
+## Buyer Directory
+
+Search for a company, alias, sector or listed location and filter by sector, company type and procurement access. Each profile links to a source confirming Pakistan operations and the company's published supplier route. Pakistan procurement, group-wide supplier resources and general company contacts have distinct labels. **Track buyer** opens the existing account or prefills a new shared account for registration and follow-up.
+
+The inaugural directory is a manually verified snapshot in `data/buyers.json`. Add or update entries there after checking the Pakistan operation and supplier links. Update `verifiedOn` when rechecking the directory. Include `data/buyers.json` in the private Node application root alongside `api/` and `assets/`. The read-only `/api/buyers` endpoint requires a team session.
 
 ## Public application and private collector
 

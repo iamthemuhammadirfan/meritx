@@ -7,18 +7,20 @@ const { createHash } = require('node:crypto');
 const { gzipSync } = require('node:zlib');
 const { TeamStore, AuthError, SESSION_MS } = require('./auth.cjs');
 const { PursuitStore, tenderId } = require('./pursuits.cjs');
+const { AccountStore } = require('./accounts.cjs');
+const buyerDirectory = require('../data/buyers.json');
 
 const MAX_FEED_BYTES = 12_000_000;
 const MAX_AGE_MS = 36 * 3600 * 1000;
 const SOURCE_FIELDS = ['key', 'name', 'region', 'url', 'coverage', 'lastAttemptAt',
   'lastSuccessAt', 'pagesChecked', 'detailErrors', 'detailsChecked',
   'detailLimitReached', 'listingComplete', 'status', 'count', 'error', 'publicationDate',
-  'edition', 'pagesExpected', 'pagesFetched', 'pagesProcessed', 'candidateCount', 'reviewCount'];
+  'edition', 'pagesExpected', 'pagesFetched', 'pagesProcessed', 'candidateCount', 'reviewCount', 'buyerType'];
 const TENDER_FIELDS = ['id', 'reference', 'sourceKey', 'title', 'buyer', 'region',
   'sourceUrl', 'publishedAt', 'closingAt', 'datePrecision', 'procurementType',
   'amendmentFlag', 'detailUrl', 'detailVerifiedAt', 'deadlineWarning', 'detailWarning',
   'deadlineBasis', 'firstSeenAt', 'lastSeenAt', 'eligibility', 'listed', 'sourceName', 'sourceStatus',
-  'reviewStatus', 'newspaper', 'edition', 'page', 'ocrText', 'evidenceId'];
+  'reviewStatus', 'newspaper', 'edition', 'page', 'ocrText', 'evidenceId', 'buyerType', 'canonicalId'];
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
@@ -44,6 +46,8 @@ function publicFeed(data) {
       advertisements: (item.advertisements ?? []).filter(isObject).map(ad => pick(ad, ['label', 'url', 'sourceUrl', 'reference'])),
       matches: (item.matches ?? []).filter(isObject).map(match => pick(match, ['category', 'keyword'])),
       location: pick(item.location, ['city', 'basis']),
+      ...(isObject(item.buyerDetails) ? { buyerDetails: pick(item.buyerDetails,
+        ['organizationName', 'websiteUrl', 'city', 'contactLabel', 'contactEmail', 'contactPhone', 'contactSourceUrl', 'registrationUrl']) } : {}),
       changes: (item.changes ?? []).filter(change => isObject(change) && isObject(change.fields)).slice(0, 5).map(change => ({
         recordedAt: change.recordedAt,
         fields: Object.fromEntries(Object.entries(change.fields)
@@ -158,6 +162,7 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
 } = {}) {
   const store = new SnapshotStore(snapshot, clock);
   const pursuits = new PursuitStore(team.filename, clock);
+  const accounts = new AccountStore(team.filename, clock);
   const assets = path.join(frontend, 'assets');
   const originUrl = new URL(publicOrigin);
   if (originUrl.protocol !== 'https:' && !(originUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(originUrl.hostname))) throw new Error('Team access requires HTTPS or a loopback preview');
@@ -180,11 +185,12 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
       if (!pathname.startsWith('/') || pathname.includes('\0') || pathname.includes('\\')) throw new Error('Invalid path');
     } catch { return send(400, 'Invalid path'); }
     if (pathname === '/healthz') return json(200, { status: 'ok' });
+    const accountsRoute = pathname === '/api/accounts';
     const pursuitRoute = pathname === '/api/pursuits' || pathname === '/api/pursuits/review';
-    const acceptsPost = pursuitRoute || ['/api/auth/login', '/api/auth/activate', '/api/auth/logout', '/api/team/invite', '/api/team/disable'].includes(pathname);
+    const acceptsPost = accountsRoute || pursuitRoute || ['/api/auth/login', '/api/auth/activate', '/api/auth/logout', '/api/team/invite', '/api/team/disable'].includes(pathname);
     const readOnly = ['GET', 'HEAD'].includes(request.method) && pathname !== '/api/pursuits/review';
     if (!readOnly && !(acceptsPost && request.method === 'POST')) {
-      const allow = pathname === '/api/pursuits' ? 'GET, HEAD, POST' : acceptsPost ? 'POST' : 'GET, HEAD';
+      const allow = accountsRoute || pathname === '/api/pursuits' ? 'GET, HEAD, POST' : acceptsPost ? 'POST' : 'GET, HEAD';
       return send(405, 'Method not allowed', { Allow: allow });
     }
     const secret = (request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
@@ -194,9 +200,10 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
       if (pathname.startsWith('/api/') && request.method === 'POST') {
         if (request.headers.origin !== origin || request.headers['content-type']?.split(';')[0] !== 'application/json') return json(403, { error: 'Reload this page and try again.' });
         let size = 0, chunks = [];
+        const limit = pathname === '/api/pursuits/review' ? 196_608 : accountsRoute ? 16_384 : 4096;
         for await (const chunk of request) {
           size += chunk.length;
-          if (size > (pathname === '/api/pursuits/review' ? 196_608 : 4096)) return json(413, { error: 'Request is too large.' });
+          if (size > limit) return json(413, { error: 'Request is too large.' });
           chunks.push(chunk);
         }
         let input;
@@ -210,6 +217,7 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
         session = await team.authenticate(secret);
         if (!session) return json(401, { error: 'Please sign in.' });
         if (request.headers['x-csrf-token'] !== session.csrf) return json(403, { error: 'Reload this page and try again.' });
+        if (accountsRoute) return json(input.id === undefined ? 201 : 200, { account: accounts.save(input, session.user) });
         if (pursuitRoute) {
           const id = tenderId(input);
           if (pathname === '/api/pursuits/review') return json(200, { pursuit: pursuits.save(id, input, session.user) });
@@ -239,6 +247,8 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
       }
       if (pathname === '/api/auth/session') return json(200, session);
       if (pathname === '/api/pursuits') return json(200, { pursuits: pursuits.list() });
+      if (accountsRoute) return json(200, { accounts: accounts.list() });
+      if (pathname === '/api/buyers') return json(200, buyerDirectory);
       if (/^\/api\/evidence\/[a-f0-9]{64}\.png$/.test(pathname)) {
         try {
           const root = await fs.realpath(evidenceRoot);
@@ -258,7 +268,8 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
       }
       if (pathname === '/team' && session.user.role !== 'admin') return send(403, 'Administrator access is required.');
     } catch (error) {
-      const unavailable = pursuitRoute ? 'Bid reviews are temporarily unavailable. Please try again shortly.' : 'Team access is temporarily unavailable. Please try again shortly.';
+      const unavailable = accountsRoute ? 'Accounts are temporarily unavailable. Please try again shortly.'
+        : pursuitRoute ? 'Bid reviews are temporarily unavailable. Please try again shortly.' : 'Team access is temporarily unavailable. Please try again shortly.';
       return json(error instanceof AuthError ? error.status : 503, { error: error instanceof AuthError ? error.message : unavailable });
     }
     if (pathname === '/api/tenders' || pathname === '/readyz') {
@@ -299,7 +310,7 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
   server.requestTimeout = 15000;
   server.headersTimeout = 10000;
   server.maxHeadersCount = 60;
-  server.on('close', () => pursuits.close());
+  server.on('close', () => { pursuits.close(); accounts.close(); });
   return server;
 }
 

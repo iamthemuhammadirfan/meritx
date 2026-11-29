@@ -6,9 +6,11 @@ browser session, paid data source or API key is needed for these connectors.
 """
 
 import argparse
+import ast
 from datetime import datetime, timedelta
 import fcntl
 import hashlib
+from io import BytesIO
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -24,18 +26,27 @@ from urllib.robotparser import RobotFileParser
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
+from pypdf import PdfReader
 
 PKT = ZoneInfo('Asia/Karachi')
 OFFICIAL_RUN_HOUR = 6
 AGENT = 'MeritXTenderDesk/1.0 (+https://tenders.meritxsc.com/)'
 ALLOWED_HOSTS = {'epads.gov.pk', 'www.epads.gov.pk', 'pa.epads.gov.pk',
                  'pitb.gov.pk', 'www.pitb.gov.pk', 'eproc.punjab.gov.pk', 'ep.punjab.gov.pk',
-                 'epms.ppra.gov.pk'}
+                 'epms.ppra.gov.pk', 'islamic-relief.org.pk', 'shifafoundation.org', 'pakistan.iom.int',
+                 'ke.com.pk', 'lums.edu.pk', 'sahsol.lums.edu.pk', 'tenders.uol.edu.pk'}
+MINIMUM_DELAYS = {'islamic-relief.org.pk': 10}
 PRESS_LIST = 'https://epms.ppra.gov.pk/public/tenders/active-tenders'
 PRESS_DETAIL = '/public/tenders/tender-details/'
+ISLAMIC_RELIEF = 'https://islamic-relief.org.pk/tenders/'
+SHIFA = 'https://shifafoundation.org/tender-notice/'
+IOM = 'https://pakistan.iom.int/procurement-opportunities'
+KE = 'https://ke.com.pk/suppliers/'
+LUMS = 'https://lums.edu.pk/procurement-tenders'
+UOL = 'https://tenders.uol.edu.pk/'
 DATE_PATTERN = r'(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+[A-Za-z]+\s+\d{1,2},\s+\d{4}\s+\d{1,2}:\d{2}\s*[AP]M'
 RULES = {
-    'IT equipment': r'\b(?:laptops?|desktops?|computers?|workstations?|servers?|printers?|scanners?|tablets?|it hardware|it equipment|san storage|data cent(?:er|re))\b',
+    'IT equipment': r'\b(?:laptops?|desktops?|computers?|workstations?|servers?|printers?|toner cartridges?|scanners?|tablets?|it hardware|it equipment|san storage|data cent(?:er|re))\b',
     'Networking': r'\b(?:network(?:ing|s)?|switch(?:es)?|routers?|firewalls?|wi[ -]?fi|cabling|fiber|fibre|internet connectivity)\b',
     'CCTV': r'\b(?:cctv|surveillance|security cameras?|nvr|dvr|access control)\b',
     'Software': r'\b(?:software|websites?|web portals?|erp|crm|customer relationship management|web applications?|mobile applications?|application development|reporting portal|dashboard)\b',
@@ -54,6 +65,27 @@ SOURCES = [
      'coverage': 'The central portal is being checked for availability. Its notices are not included yet.'},
     {'key': 'federal-print', 'name': 'Federal PPRA advertisements', 'region': 'Federal',
      'url': PRESS_LIST, 'coverage': 'Official advertisement copies attached to selected current PPRA notices. Publisher and edition coverage is not established.'},
+    {'key': 'ngo-islamic-relief', 'name': 'Islamic Relief Pakistan', 'region': 'Pakistan', 'buyerType': 'ngo',
+     'url': ISLAMIC_RELIEF, 'coverage': 'Issuer tender table and document links. Check the tender pack for deadlines.',
+     'buyerDetails': {'websiteUrl': 'https://islamic-relief.org.pk/', 'registrationUrl': ISLAMIC_RELIEF}},
+    {'key': 'ngo-shifa', 'name': 'Shifa Foundation', 'region': 'Pakistan', 'buyerType': 'ngo',
+     'url': SHIFA, 'coverage': 'Issuer-published tenders and supplier prequalification notices.',
+     'buyerDetails': {'websiteUrl': 'https://shifafoundation.org/'}},
+    {'key': 'un-iom', 'name': 'IOM Pakistan', 'region': 'Pakistan', 'buyerType': 'un',
+     'url': IOM, 'coverage': 'Open notices in the IOM Pakistan country-office listing.',
+     'buyerDetails': {'websiteUrl': 'https://pakistan.iom.int/'}},
+    {'key': 'private-ke', 'name': 'K-Electric', 'region': 'Pakistan', 'buyerType': 'private',
+     'url': KE, 'coverage': 'Public supplier notices and published tender documents. Participation is through SAP Ariba.',
+     'buyerDetails': {'websiteUrl': 'https://ke.com.pk/', 'city': 'Karachi', 'registrationUrl': KE,
+                      'contactLabel': 'Supplier registration and SAP Ariba helpdesk', 'contactSourceUrl': KE}},
+    {'key': 'private-lums', 'name': 'Lahore University of Management Sciences', 'region': 'Punjab', 'buyerType': 'private',
+     'url': LUMS, 'coverage': 'Up to 16 linked tender documents, prioritizing recent upload folders.',
+     'buyerDetails': {'websiteUrl': 'https://lums.edu.pk/', 'city': 'Lahore', 'contactLabel': 'Procurement Office',
+                      'contactSourceUrl': 'https://lums.edu.pk/offices-directory/p'}},
+    {'key': 'private-uol', 'name': 'The University of Lahore', 'region': 'Punjab', 'buyerType': 'private',
+     'url': UOL, 'coverage': 'The university’s IT vendor registration invitation and published procurement contacts.',
+     'buyerDetails': {'websiteUrl': 'https://uol.edu.pk/', 'city': 'Lahore', 'registrationUrl': UOL,
+                      'contactLabel': 'IT Services procurement', 'contactSourceUrl': UOL}},
 ]
 
 
@@ -82,7 +114,7 @@ def configure_logging(log_file=None):
 
 def parse_date(value):
     value = clean(value)
-    for pattern in ('%A, %B %d, %Y %I:%M %p', '%b %d, %Y', '%B %d, %Y', '%Y-%m-%d'):
+    for pattern in ('%A, %B %d, %Y %I:%M %p', '%b %d, %Y', '%B %d, %Y', '%d %b %Y', '%d %B %Y', '%Y-%m-%d'):
         try:
             parsed = datetime.strptime(value, pattern)
             return parsed.replace(tzinfo=PKT).isoformat() if '%I' in pattern else parsed.date().isoformat()
@@ -98,6 +130,9 @@ def classify(title):
         if match:
             if category == 'Networking' and match.group(0).lower() in ('network', 'networks') and re.search(r'\b(?:gso|grid|transmission|stone masonry|\d+\s*kv)\b', title, re.I):
                 continue  # Electricity infrastructure is not an IT network.
+            if category == 'Networking' and match.group(0).lower().startswith('switch') and re.search(
+                    r'\b(?:vcb|sf6|pole[- ]?mount|earthing|switchgear|\d+\s*kv)\b', title, re.I):
+                continue  # An electrical switch is not a network switch.
             if category == 'IT equipment' and re.search(r'computer[ -]based interlocking|\bCBI\b.*signall?ing', title, re.I) and not re.search(r'\b(?:laptop|desktop|server|printer|workstation)\b', title, re.I):
                 continue  # Railway signalling is outside ordinary IT supply.
             matches.append({'category': category, 'keyword': match.group(0)})
@@ -157,18 +192,27 @@ class Client:
         self.robots = {}
         self.last_request = {}
 
-    def raw(self, url, timeout=20):
+    def raw(self, url, timeout=20, pdf=False):
         safe_url(url)
         host = urlsplit(url).hostname
-        time.sleep(max(0, 0.65 - (time.monotonic() - self.last_request.get(host, 0))))
+        policy = self.robots.get(host)
+        delay = max(0.65, MINIMUM_DELAYS.get(host, 0), (policy.crawl_delay(AGENT) or 0) if policy else 0)
+        time.sleep(max(0, delay - (time.monotonic() - self.last_request.get(host, 0))))
         self.last_request[host] = time.monotonic()
-        request = Request(url, headers={'User-Agent': AGENT, 'Accept': 'text/html,text/plain;q=0.9'})
+        request = Request(url, headers={'User-Agent': AGENT, 'Accept': 'application/pdf' if pdf else 'text/html,text/plain;q=0.9'})
         with self.opener.open(request, timeout=timeout) as response:
             safe_url(response.url)
             body = response.read(6_000_001)
             if len(body) > 6_000_000:
                 raise ValueError('Source response exceeds the configured limit')
-            return body.decode(response.headers.get_content_charset() or 'utf-8', errors='replace')
+            return body if pdf else body.decode(response.headers.get_content_charset() or 'utf-8', errors='replace')
+
+    def get_pdf(self, url):
+        self.check_robots(url)
+        body = self.raw(url, timeout=8, pdf=True)
+        if b'%PDF-' not in body[:1024]:
+            raise ValueError('Issuer did not return a PDF document')
+        return body
 
     def check_robots(self, url):
         host = urlsplit(url).hostname
@@ -516,6 +560,18 @@ def merge_advertisements(tenders):
     for item in tenders:
         reference = item.pop('portalReference', None)
         target = epads.get(reference)
+        if target and item.get('sourceKey') == 'private-lums' and item['listed']:
+            if target.get('buyerDetails', {}).get('organizationName') != item['buyerDetails']['organizationName']:
+                continue
+            if target.get('closingAt') != item['closingAt']:
+                target['deadlineWarning'] = 'EPADS and the issuer document show different deadlines. Check the latest official amendment.'
+                item['deadlineWarning'] = target['deadlineWarning']
+                continue
+            seen = {doc['url'] for doc in target['documents']} | {target['sourceUrl']}
+            target['documents'].extend(doc for doc in item['documents'] if doc['url'] not in seen)
+            target['buyerDetails'].update(item['buyerDetails'])
+            item['canonicalId'] = target['id']
+            continue
         if not target or not item.get('advertisements') or not item['listed']:
             continue
         target['advertisements'] = item['advertisements']
@@ -534,6 +590,286 @@ def friendly_error(error):
     return clean(str(error))[:220] + '. Previous results retained.'
 
 
+def partner_record(source, identity, title, reference=None, published=None, closing=None,
+                   procurement_type='Tender', documents=None):
+    identifier = hashlib.sha256(identity.casefold().encode()).hexdigest()[:20]
+    record = {
+        'id': source['key'].upper() + '-' + identifier, 'sourceKey': source['key'],
+        'title': title, 'reference': reference, 'buyer': source['name'], 'region': source['region'],
+        'buyerType': source['buyerType'], 'sourceUrl': source['url'], 'publishedAt': published,
+        'closingAt': closing, 'datePrecision': 'unknown' if not closing else 'date' if len(closing) == 10 else 'time',
+        'procurementType': procurement_type, 'amendmentFlag': False,
+        'documents': documents or [], 'location': infer_location(title, ''),
+    }
+    if details := source.get('buyerDetails'):
+        record['buyerDetails'] = {'organizationName': source['name'], **details}
+        if record['location']['basis'] == 'unknown' and details.get('city'):
+            record['location'] = {'city': details['city'], 'basis': 'buyer'}
+    return record
+
+
+def issuer_documents(cell, source_url):
+    documents = {}
+    host = urlsplit(source_url).hostname
+    for link in cell.select('a[href]')[:16]:
+        url = urljoin(source_url, link['href'])
+        try:
+            if urlsplit(url).hostname == host:
+                documents.setdefault(safe_url(url), clean(link.get_text(' ', strip=True)) or 'Official document')
+        except ValueError:
+            continue
+    return [{'url': url, 'label': label} for url, label in documents.items()]
+
+
+def parse_islamic_relief(html, source):
+    table = BeautifulSoup(html, 'html.parser').select_one('#tablepress-11')
+    if table is None or not table.select_one('th.column-2'):
+        raise ValueError('Islamic Relief tender table was not found')
+    records = []
+    for row in table.select('tbody tr'):
+        title_node = row.select_one('td.column-2')
+        pack = row.select_one('td.column-4')
+        title = clean(title_node.get_text(' ', strip=True)) if title_node else ''
+        if not title or pack is None:
+            raise ValueError('Islamic Relief tender row is incomplete')
+        pack_links = issuer_documents(pack, source['url'])
+        documents = issuer_documents(row, source['url'])
+        if not documents:
+            raise ValueError('Islamic Relief tender document was not found')
+        identity = (pack_links or documents)[0]['url']
+        records.append(partner_record(source, identity, title, documents=documents))
+    return records
+
+
+def parse_shifa(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    scripts = '\n'.join(script.get_text() for script in soup.select('script:not([src])'))
+    array = re.search(r'\bvar\s+tenders\s*=\s*\[(.*?)\]\s*;', scripts, re.S)
+    if not array or not soup.select_one('#shifa-tenders'):
+        raise ValueError('Shifa tender listing was not found')
+    body = array.group(1)
+    objects = list(re.finditer(r'\{([^{}]*)\}', body, re.S))
+    if body.strip() and not objects:
+        raise ValueError('Shifa tender listing could not be parsed')
+    records = []
+    for item in objects:
+        # Read the issuer's string literals without running its scripts.
+        fields = {key: ast.literal_eval(value) for key, value in re.findall(
+            r"""(?:^|,)\s*(\w+)\s*:\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")""", item[1])}
+        if not {'title', 'reference', 'advertised', 'closingDate', 'closingTime', 'viewLink', 'type'} <= fields.keys():
+            raise ValueError('Shifa tender row is incomplete')
+        published = parse_date(fields['advertised'])
+        day, time_text = fields['closingDate'], fields['closingTime']
+        if not published or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day) or not re.fullmatch(r'\d{2}:\d{2}', time_text):
+            raise ValueError('Shifa tender dates could not be read')
+        closing = datetime.fromisoformat(day + 'T' + time_text).replace(tzinfo=PKT).isoformat()
+        link = fields['viewLink']
+        if not re.fullmatch(r'https://new\.brightspyre\.com/jobs/jid/\d+', link):
+            raise ValueError('Shifa tender link could not be verified')
+        records.append(partner_record(source, fields['reference'], fields['title'], fields['reference'],
+                                      published, closing, 'Supplier prequalification' if fields['type'] == 'prequalification' else 'Tender',
+                                      [{'url': link, 'label': 'Full procurement notice'}]))
+    return records
+
+
+def parse_iom(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    heading = next((tag for tag in soup.find_all(['h2', 'h3', 'h4'])
+                    if clean(tag.get_text(' ', strip=True)).lower() == 'current notices'), None)
+    table = heading.find_next('table') if heading else None
+    if table is None or table.get('summary') != 'Listing of procurement notices':
+        raise ValueError('IOM Pakistan current notices table was not found')
+    records = []
+    for row in table.select('tbody tr'):
+        cells = row.find_all('td', recursive=False)
+        if not cells or not cells[0].get_text(strip=True):
+            continue
+        if len(cells) != 6:
+            raise ValueError('IOM Pakistan tender row is incomplete')
+        status = clean(cells[5].get_text()).lower()
+        if status in ('closed', 'cancelled', 'canceled'):
+            continue
+        if status not in ('open', 'extended', 're-advertised'):
+            raise ValueError('IOM Pakistan tender status could not be read')
+        title = clean(next(iter(cells[0].stripped_strings), ''))
+        reference, category = (clean(cell.get_text(' ', strip=True)) for cell in cells[1:3])
+        published, closing = (parse_date(re.sub(r'(?<=\d)(?:st|nd|rd|th)\b', '', clean(cell.get_text(' ', strip=True)),
+                                                flags=re.I)) for cell in cells[3:5])
+        if not (title and reference and published and closing):
+            raise ValueError('IOM Pakistan tender identity or dates could not be read')
+        records.append(partner_record(source, reference, title, reference, published, closing,
+                                      category or 'Tender', issuer_documents(cells[0], source['url'])))
+    return records
+
+
+def add_published_email(record, soup, email):
+    if soup.find('a', href='mailto:' + email):
+        record['buyerDetails']['contactEmail'] = email
+
+
+def parse_ke(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    table = soup.select_one('.tender-table-wrap > table.def-table')
+    if table is None or 'Expiry Date' not in table.get_text(' ', strip=True)[:120]:
+        raise ValueError('K-Electric supplier tender table was not found')
+    records = []
+    for row in table.select(':scope > tbody > tr'):
+        cells = row.find_all('td', recursive=False)
+        if not cells:
+            continue
+        if len(cells) != 5:
+            raise ValueError('K-Electric tender row is incomplete')
+        _, _, reference, title, expiry = [clean(cell.get_text(' ', strip=True)) for cell in cells]
+        closing = parse_date(re.sub(r'(?<=\d)(?:st|nd|rd|th)\b', '', expiry, flags=re.I))
+        if not (reference and title and closing):
+            raise ValueError('K-Electric tender identity or expiry date could not be read')
+        documents = issuer_documents(cells[2], source['url']) + issuer_documents(cells[3], source['url'])
+        # Some manual tender references cover multiple distinct notices.
+        identity = reference if re.fullmatch(r'Doc\d+', reference, re.I) else reference + ' ' + (documents[0]['url'] if documents else title)
+        record = partner_record(source, identity, title, reference, closing=closing, documents=documents)
+        add_published_email(record, soup, 'ariba.helpdesk@ke.com.pk')
+        records.append(record)
+    return records
+
+
+def parse_lums(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    cards = {}
+    for link in soup.select('.field--name-body .row .col-md-4 a[href]'):
+        url = urljoin(source['url'], link['href'])
+        address = urlsplit(url)
+        upload = re.match(r'/sites/default/files/(\d{4}-\d{2})/.+\.pdf$', address.path, re.I)
+        if not upload or address.hostname not in ('lums.edu.pk', 'sahsol.lums.edu.pk'):
+            continue
+        card = link.find_parent(class_='col-md-4')
+        title = clean(card.get_text(' ', strip=True))
+        if not title:
+            continue
+        number = re.match(r'^(\d+)\s+', title)
+        # Use the listing's own tender number as the stable key when it is available.
+        identity = number[1] if number else address.path
+        label = title[number.end():] if number else title
+        documents = [{'url': safe_url(url), 'label': 'Official tender document'}]
+        if identity in cards:
+            raise ValueError('LUMS tender listing repeats a notice identity')
+        cards[identity] = (upload[1], partner_record(source, identity, label, number[1] if number else None, documents=documents))
+    if not cards:
+        raise ValueError('LUMS tender document listing was not found')
+    return [record for _, record in sorted(cards.values(), key=lambda item: item[0], reverse=True)[:16]]
+
+
+def lums_document_fields(text):
+    fields = {}
+    header = re.search(r'\bTENDER\s+NO\.?\s*(LUMS/\d+/\d{4})\s+DATED:\s*(\d{1,2}\.\d{1,2}\.\d{4})', text, re.I)
+    if header:
+        fields['reference'] = header[1].upper()
+        fields['publishedAt'] = datetime.strptime(header[2], '%d.%m.%Y').date().isoformat()
+    submission = re.search(r'\bLast Date for submission of bids\s*:?\s*(\d{1,2}/\d{1,2}/\d{4})'
+                           r'(?:\s*(?:till|at)\s*(\d{1,2}:\d{2}\s*[AP]M)\b)?', text, re.I)
+    if submission:
+        day = datetime.strptime(submission[1], '%d/%m/%Y')
+        if submission[2]:
+            at = datetime.strptime(re.sub(r'\s+', '', submission[2]).upper(), '%I:%M%p')
+            day = day.replace(hour=at.hour, minute=at.minute, tzinfo=PKT)
+            fields.update(closingAt=day.isoformat(), datePrecision='time')
+        else:
+            fields.update(closingAt=day.date().isoformat(), datePrecision='date')
+        fields['deadlineBasis'] = 'Official tender document, page 1'
+    return fields
+
+
+def lums_epads_fields(cover, text, page_number):
+    listing = re.search(r'https://epads\.gov\.pk/opportunities/federal/procurements/(\d+)\b', text)
+    deadline = re.search(r'\bsubmitted\s+through\s+EPADS v2\.0\s+on or before\s+(' + DATE_PATTERN + ')', text, re.I)
+    if not listing or not deadline or not (closing := parse_date(deadline[1])):
+        return {}
+    published = re.search(r'^([A-Za-z]+ \d{1,2}, \d{4})\s*$', cover, re.M)
+    fields = {'reference': 'P' + listing[1], 'closingAt': closing, 'datePrecision': 'time',
+              'deadlineBasis': f'Official tender document, PDF page {page_number}', 'portalUrl': listing[0]}
+    if published:
+        fields['publishedAt'] = parse_date(published[1])
+    contact = re.search(r'Phone:\s*([+\d][\d -]+),\s*Email:\s*([a-z0-9._%+-]+@lums\.edu\.pk)\b', cover, re.I)
+    if contact:
+        fields['contact'] = {'contactLabel': 'Tender procurement contact', 'contactPhone': clean(contact[1]), 'contactEmail': contact[2]}
+    return fields
+
+
+def parse_uol(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    if not any('University of Lahore Vendor Portal' in tag.get_text(' ', strip=True) for tag in soup.find_all('h1')):
+        raise ValueError('University of Lahore vendor portal invitation was not found')
+    record = partner_record(source, 'it-vendor-registration', 'Vendor registration for IT equipment, networking and software',
+                            procurement_type='Vendor registration')
+    add_published_email(record, soup, 'tender@its.uol.edu.pk')
+    contact = soup.find('a', href='tel:+9242111865865')
+    if contact:
+        record['buyerDetails']['contactPhone'] = clean(contact.get_text(' ', strip=True))
+    return [record]
+
+
+PARTNER_PARSERS = {'ngo-islamic-relief': parse_islamic_relief, 'ngo-shifa': parse_shifa, 'un-iom': parse_iom,
+                   'private-ke': parse_ke, 'private-lums': parse_lums, 'private-uol': parse_uol}
+
+
+def collect_partner(client, source, db=None):
+    records = PARTNER_PARSERS[source['key']](client.get(source['url']), source)
+    if len({record['id'] for record in records}) != len(records):
+        raise ValueError('Procurement listing contains duplicate notice identities')
+    metadata = {'pagesChecked': 1, 'listingComplete': True}
+    if source['key'] == 'private-lums':
+        errors = 0
+        for record in records:
+            document = record['documents'][0]['url']
+            try:
+                pdf = PdfReader(BytesIO(client.get_pdf(document)))
+                cover = pdf.pages[0].extract_text()
+                fields = lums_document_fields(cover)
+                if not fields and cover.lstrip().startswith('Standard Bidding Document'):
+                    for page_number, page in enumerate(pdf.pages[1:3], start=2):
+                        fields = lums_epads_fields(cover, clean(page.extract_text()), page_number)
+                        if fields:
+                            break
+                if not fields.get('closingAt'):
+                    raise ValueError('No submission deadline found in the checked pages')
+                if portal := fields.pop('portalUrl', None):
+                    record['documents'].append({'url': safe_url(portal), 'label': 'EPADS procurement notice'})
+                    record['portalReference'] = fields['reference']
+                if contact := fields.pop('contact', None):
+                    record['buyerDetails'].update(contact, contactSourceUrl=document)
+                record.update(fields)
+            except Exception as error:
+                errors += 1
+                logging.warning('LUMS document could not be checked for %s: %s', record['id'], type(error).__name__)
+                previous = db.execute('SELECT payload FROM notices WHERE id=?', (record['id'],)).fetchone() if db else None
+                old = json.loads(previous['payload']) if previous else {}
+                if old.get('documents', [])[:1] == record['documents'][:1]:
+                    record.update({key: old[key] for key in ('closingAt', 'datePrecision', 'deadlineBasis', 'publishedAt', 'reference', 'portalReference') if key in old})
+                    record['documents'] = old['documents']
+                    if old.get('buyerDetails'):
+                        record['buyerDetails'] = old['buyerDetails']
+                record['detailWarning'] = 'Tender document deadline could not be verified on this check. Open the original document.'
+        metadata.update(detailsChecked=len(records), detailErrors=errors)
+    return records, metadata
+
+
+def preserve_buyer_type(item):
+    if item.get('buyerType') or item.get('sourceKey') not in ('federal-epads', 'federal-print', 'punjab-pitb'):
+        return
+    issuer = clean(item.get('buyer')).casefold()
+    for name, key in (
+        ('lahore university of management sciences', 'private-lums'),
+        ('the university of lahore', 'private-uol'),
+        ('university of lahore', 'private-uol'),
+        ('k-electric', 'private-ke'),
+        ('k-electric limited', 'private-ke'),
+    ):
+        if issuer == name or issuer.startswith(name + ' ('):
+            source = next(source for source in SOURCES if source['key'] == key)
+            item.update(buyerType='private', buyerDetails={'organizationName': source['name'], **source['buyerDetails']})
+            return
+    item['buyerType'] = 'government'
+
+
 def publish_feed(db, data_dir, now):
     sources = [json.loads(row['payload']) for row in db.execute('SELECT payload FROM source_state ORDER BY source_key')]
     source_map = {item['key']: item for item in sources}
@@ -544,6 +880,7 @@ def publish_feed(db, data_dir, now):
     tenders = []
     for row in db.execute('SELECT payload,listed FROM notices'):
         item = json.loads(row['payload'])
+        preserve_buyer_type(item)
         item['listed'] = bool(row['listed'])
         item['sourceName'] = source_map[item['sourceKey']]['name']
         item['sourceStatus'] = source_map[item['sourceKey']]['status']
@@ -552,7 +889,7 @@ def publish_feed(db, data_dir, now):
     merge_advertisements(tenders)
     feed = {'schemaVersion': 1, 'generatedAt': now,
             'schedule': {'time': f'{OFFICIAL_RUN_HOUR:02}:00', 'timezone': PKT.key, 'frequency': 'daily'},
-            'coverageNote': 'Federal EPADS, selected Punjab notices and selected official advertisement copies. Full newspaper edition coverage is pending.',
+            'coverageNote': 'Government, selected private sector, NGO and UN notices and selected advertisement copies. See Sources for coverage and freshness.',
             'sources': sources, 'tenders': tenders}
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='newspaper_pilot'").fetchone():
         pilot = db.execute('SELECT start_date FROM newspaper_pilot WHERE id=1').fetchone()
@@ -576,7 +913,7 @@ def publish_feed(db, data_dir, now):
                              'status': 'complete' if today > start + timedelta(days=6) else 'running',
                              'daysCollected': len(daily), 'daysExpected': 7, 'days': days,
                              'coverageNote': 'Three newspapers: Dawn national/Lahore/Islamabad pages, Jang Lahore/Rawalpindi and Express Lahore/Islamabad. Free local OCR; no uploads. Processing counts are not a guarantee that every ad was detected.'}
-            feed['coverageNote'] = 'Official sources plus a three-newspaper automatic pilot. Newspaper candidates are unverified; see Sources for dated edition coverage.'
+            feed['coverageNote'] = 'Government, selected private sector, NGO and UN notices plus the three-newspaper pilot. See Sources for coverage and freshness.'
     atomic_write(data_dir / 'feed.json', json.dumps(feed, ensure_ascii=False, separators=(',', ':')))
     return feed
 
@@ -604,6 +941,8 @@ def run(data_dir, detail_limit=120):
                         records, metadata = collect_federal(client, db, now, detail_limit)
                     elif source['key'] == 'federal-print':
                         records, metadata = collect_press(client, now)
+                    elif source['key'] in PARTNER_PARSERS:
+                        records, metadata = collect_partner(client, source, db)
                     else:
                         records, metadata = collect_pitb(client, now)
                     with db:

@@ -1,7 +1,6 @@
-const fs = require('node:fs');
 const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
 const { AuthError } = require('./auth.cjs');
+const { openPrivateDatabase } = require('./private-db.cjs');
 
 function tenderId(input) {
   if (typeof input.tenderId !== 'string' || !/^[a-z0-9_-]{1,99}$/i.test(input.tenderId)) {
@@ -55,27 +54,11 @@ class PursuitStore {
   }
 
   database() {
-    if (this.db) return this.db;
-    fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-    const directory = fs.lstatSync(this.directory);
-    if (!directory.isDirectory() || (directory.mode & 0o077)) throw new Error('Private pursuit directory unavailable');
-    const filename = path.join(this.directory, 'reviews.sqlite3');
-    const descriptor = fs.openSync(filename, fs.constants.O_CREAT | fs.constants.O_RDWR | fs.constants.O_NOFOLLOW, 0o600);
-    try {
-      const file = fs.fstatSync(descriptor);
-      if (!file.isFile() || (file.mode & 0o077)) throw new Error('Private pursuit store unavailable');
-    } finally { fs.closeSync(descriptor); }
-    const db = new DatabaseSync(filename);
-    try {
-      db.exec(`PRAGMA busy_timeout = 2500;
-        CREATE TABLE IF NOT EXISTS pursuits (
+    return this.db ??= openPrivateDatabase(this.directory, 'reviews.sqlite3', `CREATE TABLE IF NOT EXISTS pursuits (
           id TEXT PRIMARY KEY, tender TEXT NOT NULL, owner TEXT NOT NULL,
           updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
           revision INTEGER NOT NULL DEFAULT 1, review TEXT NOT NULL
         )`);
-    } catch (error) { db.close(); throw error; }
-    this.db = db;
-    return db;
   }
 
   close() {
@@ -93,10 +76,10 @@ class PursuitStore {
   }
 
   create(tender, user) {
-    const { id, reference, title, buyer, region, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
-      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineWarning, detailWarning } = tender;
-    const snapshot = { id, reference, title, buyer, region, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
-      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineWarning, detailWarning };
+    const { id, reference, title, buyer, buyerDetails, region, buyerType, procurementType, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
+      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineBasis, deadlineWarning, detailWarning } = tender;
+    const snapshot = { id, reference, title, buyer, buyerDetails, region, buyerType, procurementType, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
+      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineBasis, deadlineWarning, detailWarning };
     const empty = { decision: 'in-review', reason: '', requirements: [] };
     const result = this.database().prepare(`INSERT INTO pursuits (id, tender, owner, updated_at, updated_by, review)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`)

@@ -28,13 +28,15 @@
       else announce('Sign-out failed. Try again.');
     } catch { announce('Sign-out failed. Check your connection and try again.'); }
   });
-  const state = { view: 'daily', region: 'all', category: 'relevant', adsOnly: false, search: '', lahoreFirst: true, saved: [], limit: 20 };
+  const state = { view: 'daily', region: 'all', category: 'relevant', buyerType: 'all', sort: 'deadline', adsOnly: false, search: '', lahoreFirst: true, saved: [], limit: 20 };
   const views = {
-    daily: ['Tender overview', 'Track federal and Punjab notices and review newspaper candidates.', 'Overview'],
+    daily: ['Tender overview', 'Track government, private sector, NGO and UN procurement notices.', 'Overview'],
     shortlist: ['Shortlist', 'Saved opportunities in this browser.', 'Shortlist'],
     closing: ['Closing soon', 'Known submission deadlines in the next seven days.', 'Closing soon'],
     changes: ['Tender changes', 'Amendments and changes observed during collection.', 'Changes'],
     pursuits: ['Pursuits', 'Decide which tenders to bid on and track the evidence that supports each decision.', 'Pursuits'],
+    accounts: ['Accounts', 'Track vendor registration and the next follow-up for each buyer.', 'Accounts'],
+    buyers: ['Buyer Directory', 'Find buyers in Pakistan and see how to reach their procurement teams.', 'Buyer Directory'],
     sources: ['Tender sources', 'Collection status and coverage for each source.', 'Sources'],
     review: ['Newspaper review', 'Check extracted candidates against their original advertisements.', 'Newspaper review'],
     profile: ['Company profile', 'MeritX service areas and preferred coverage.', 'Company profile'],
@@ -51,7 +53,9 @@
   let pursuitError = false;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
-  const publisherHosts = new Set(['epaper.dawn.com', 'e.dawn.com', 'e.jang.com.pk', 'www.express.com.pk', 'express.com.pk']);
+  const publisherHosts = new Set(['epaper.dawn.com', 'e.dawn.com', 'e.jang.com.pk', 'www.express.com.pk', 'express.com.pk',
+    'islamic-relief.org.pk', 'shifafoundation.org', 'new.brightspyre.com', 'pakistan.iom.int',
+    'ke.com.pk', 'lums.edu.pk', 'sahsol.lums.edu.pk', 'tenders.uol.edu.pk', 'uol.edu.pk']);
   function safeSourceAddress(value) {
     try {
       const url = new URL(value);
@@ -63,14 +67,14 @@
     const address = safeSourceAddress(value);
     return address ? `<a href="${esc(address)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>` : '';
   }
-  async function pursuitRequest(path, input) {
+  async function teamRequest(path, input, fallback = 'The bid review could not be loaded. Try again.') {
     const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(15000),
       ...(input && { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrf }, body: JSON.stringify(input) }) });
     if (response.status === 401) redirectToLogin();
     const data = await response.json();
     if (!response.ok) {
-      if (response.status === 409) loadPursuits();
-      throw new Error(data.error || 'The bid review could not be loaded. Try again.');
+      if (response.status === 409 && path.startsWith('/api/pursuits')) loadPursuits();
+      throw Object.assign(new Error(data.error || fallback), { status: response.status });
     }
     return data;
   }
@@ -84,7 +88,7 @@
     if (loadingPursuits) return;
     loadingPursuits = true;
     try {
-      const result = await pursuitRequest('/api/pursuits');
+      const result = await teamRequest('/api/pursuits');
       result.pursuits.forEach(keepPursuit);
       pursuitStatus = '';
       pursuitError = false;
@@ -97,13 +101,13 @@
     }
   }
   async function pursueTender(tenderId) {
-    const { pursuit } = await pursuitRequest('/api/pursuits', { tenderId });
+    const { pursuit } = await teamRequest('/api/pursuits', { tenderId });
     keepPursuit(pursuit);
     renderPursuits();
     updateTenderSheet();
   }
   async function saveReview({ tender, revision, decision, reason, requirements }) {
-    const { pursuit } = await pursuitRequest('/api/pursuits/review', { tenderId: tender.id, revision, decision, reason, requirements });
+    const { pursuit } = await teamRequest('/api/pursuits/review', { tenderId: tender.id, revision, decision, reason, requirements });
     keepPursuit(pursuit);
     renderPursuits();
     updateTenderSheet();
@@ -140,7 +144,7 @@
   }
   function dueText(tender) {
     if (!isOpen(tender)) return tender.listed ? 'Deadline passed' : 'No longer in source listing';
-    if (!tender.closingAt) return 'Deadline needs source check';
+    if (!tender.closingAt) return tender.procurementType === 'Vendor registration' ? 'Vendor registration' : 'Deadline needs source check';
     const days = daysLeft(tender);
     return `Closes ${dateText(tender.closingAt).replace(/ \d{4}$/, '')}${days === 0 ? ' · today' : days === 1 ? ' · tomorrow' : ''}`;
   }
@@ -151,16 +155,38 @@
     if (state.category === 'relevant') return tender.matches.length > 0;
     return tender.matches.some(match => match.category === state.category);
   }
+  function buyerType(tender) {
+    return tender.buyerType || (/^(federal|punjab)-/.test(tender.sourceKey) ? 'government' : '');
+  }
+  const buyerLabels = { government: 'Government', private: 'Private sector', ngo: 'NGO', un: 'UN agency' };
+  const buyerOrder = Object.keys(buyerLabels);
+  const buyerRank = new Map(buyerOrder.map((type, index) => [type, index]));
+  function compareTenders(a, b) {
+    if (state.sort === 'buyer') {
+      const group = tender => buyerRank.get(buyerType(tender)) ?? buyerOrder.length;
+      const order = group(a) - group(b);
+      if (order) return order;
+    }
+    if (state.lahoreFirst) {
+      const lahore = Number(b.location.city === 'Lahore') - Number(a.location.city === 'Lahore');
+      if (lahore) return lahore;
+    }
+    if (state.sort === 'published') {
+      const newest = (b.publishedAt || '').localeCompare(a.publishedAt || '');
+      if (newest) return newest;
+    }
+    return (a.closingAt || '9999').localeCompare(b.closingAt || '9999') || a.id.localeCompare(b.id);
+  }
   function visibleTenders() {
     return tenders.filter(tender =>
-      (state.view === 'shortlist' ? state.saved.includes(tender.id) : isOpen(tender)) &&
+      (state.view === 'shortlist' ? state.saved.includes(tender.id) : !tender.canonicalId && isOpen(tender)) &&
       (state.view !== 'closing' || closingSoon(tender)) &&
       (state.view !== 'changes' || changed(tender)) &&
       (state.view !== 'review' || tender.reviewStatus === 'needs-review') &&
+      (state.buyerType === 'all' || buyerType(tender) === state.buyerType) &&
       (state.region === 'all' || tender.region === state.region) && (!state.adsOnly || tender.advertisements?.length > 0) && matchesCategory(tender) &&
       `${tender.title} ${tender.buyer} ${tender.location.city} ${tender.reference || ''} ${tender.sourceName}`.toLowerCase().includes(state.search.toLowerCase())
-    ).sort((a, b) => (state.lahoreFirst ? Number(b.location.city === 'Lahore') - Number(a.location.city === 'Lahore') : 0) ||
-      (a.closingAt || '9999').localeCompare(b.closingAt || '9999') || a.id.localeCompare(b.id));
+    ).sort(compareTenders);
   }
   function persist() { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* Browser may block local persistence. */ } }
   function restore() {
@@ -169,6 +195,8 @@
       if (!saved) return;
       if (Object.hasOwn(views, saved.view)) state.view = saved.view;
       if (['all', 'Punjab', 'Federal'].includes(saved.region)) state.region = saved.region;
+      state.buyerType = buyerOrder.includes(saved.buyerType) ? saved.buyerType : 'all';
+      if (['deadline', 'published', 'buyer'].includes(saved.sort)) state.sort = saved.sort;
       if (['all', 'relevant', 'IT equipment', 'Networking', 'CCTV', 'Software', 'IT support'].includes(saved.category)) state.category = saved.category;
       if (typeof saved.adsOnly === 'boolean') state.adsOnly = saved.adsOnly;
       if (typeof saved.search === 'string') state.search = saved.search.slice(0, 200);
@@ -190,12 +218,14 @@
       basis === 'buyer' ? ' · buyer location, delivery unverified' : basis === 'title' ? ' · from title' : '';
     const closing = tender.closingAt
       ? dateText(tender.closingAt, tender.datePrecision === 'time') + (tender.datePrecision === 'date' ? ' · time unlisted' : '')
-      : 'Verify with the source';
+      : tender.procurementType === 'Vendor registration' ? 'See vendor portal for intake details' : 'Verify with the source';
     const facts = [
       ['Submission deadline', closing],
+      ...(tender.deadlineBasis ? [['Deadline source', tender.deadlineBasis]] : []),
       ['Published', dateText(tender.publishedAt)],
       ['Location', city ? city + locationNote : 'Unlisted'],
       ['Source', tender.sourceName || 'Unlisted'],
+      ...(tender.procurementType ? [['Notice type', tender.procurementType]] : []),
       ['Service area', tender.matches.map(item => item.category).join(', ') || 'Other'],
       ['Last collected', dateText(tender.lastSeenAt, true)],
     ];
@@ -208,11 +238,20 @@
     }
     const pitbDocument = tender.sourceKey === 'punjab-pitb' ? documentLinks.keys().next().value : null;
     const sourceUrl = pitbDocument || listing;
-    const sourceLabel = tender.newspaper ? 'Open newspaper page' : pitbDocument ? 'Open original document' : tender.sourceKey === 'punjab-pitb' ? 'Open source listing' : 'Open original notice';
+    const sourceLabel = tender.newspaper ? 'Open newspaper page' : pitbDocument ? 'Open original document'
+      : tender.sourceKey === 'punjab-pitb' || ['private', 'ngo', 'un'].includes(tender.buyerType) ? 'Open source listing' : 'Open original notice';
     if (pitbDocument && listing && listing !== pitbDocument) documentLinks.set(listing, { url: listing, label: 'Browse publisher listings' });
     documentLinks.delete(sourceUrl);
+    const details = tender.buyerDetails;
+    const buyer = details ? {
+      name: details.organizationName || tender.buyer, type: buyerType(tender), city: details.city,
+      website: safeSourceAddress(details.websiteUrl), registration: safeSourceAddress(details.registrationUrl),
+      contactLabel: details.contactLabel, contactSource: safeSourceAddress(details.contactSourceUrl),
+      email: /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(details.contactEmail || '') ? details.contactEmail : '',
+      phone: details.contactPhone,
+    } : null;
     return {
-      tender, facts, dateText, saved: state.saved.includes(tender.id),
+      tender, buyer, buyerLabel: buyerLabels[buyerType(tender)], facts, dateText, saved: state.saved.includes(tender.id),
       source: sourceUrl ? { url: sourceUrl, label: sourceLabel } : null,
       links: [...documentLinks.values()],
       evidenceId: /^[a-f0-9]{64}$/.test(tender.evidenceId || '') ? tender.evidenceId : null,
@@ -225,7 +264,9 @@
   let openerSection;
   function restoreTenderFocus() {
     const opener = openerId && openerSection?.querySelector(`[data-tender="${CSS.escape(openerId)}"]`);
-    (opener || (state.view === 'pursuits' ? $('[data-view="pursuits"]') : $('#mx-search'))).focus({ preventScroll: true });
+    const fallback = state.view === 'accounts' ? $('#mx-add-account')
+      : state.view === 'pursuits' ? $('[data-view="pursuits"]') : $('#mx-search');
+    (opener || fallback).focus({ preventScroll: true });
     openerSection = null;
   }
   function closeTender() {
@@ -257,6 +298,7 @@
       onToggleSave: toggleSave,
       onPursue: pursueTender,
       onSaveReview: saveReview,
+      onTrackBuyer: trackBuyer,
     });
   }
   function renderPursuits() {
@@ -281,6 +323,7 @@
     const saved = state.saved.includes(tender.id);
     const due = daysLeft(tender);
     const location = tender.location.city || tender.region;
+    const buyerLabel = buyerLabels[buyerType(tender)];
     const flag = tender.reviewStatus === 'needs-review' ? 'Review ad' :
       changed(tender) ? 'Amended' : tender.sourceStatus === 'unavailable' ? 'Retained notice' : '';
     return `<article class="mx-tender">
@@ -290,6 +333,7 @@
         ${flag || fresh(tender) ? `<span class="mx-row-flags">${flag ? `<span class="mx-flag" data-tone="warning">${esc(flag)}</span>` : ''}${fresh(tender) ? '<span class="mx-flag" data-tone="blue">Added today</span>' : ''}</span>` : ''}
       </a>
       <div class="mx-row-context"><div>${esc(tender.sourceName || tender.region)}</div>
+      ${buyerLabel ? `<span class="mx-buyer-kind">${esc(buyerLabel)}</span>` : ''}
       <span class="mx-location" data-priority="${location === 'Lahore'}">${icon('map-pin')}${esc(location)}${tender.location.basis === 'buyer' ? ' (buyer)' : ''}</span></div>
       <span class="mx-due" data-urgent="${isOpen(tender) && due !== null && due <= 7}">${esc(dueText(tender))}</span>
       <button type="button" class="mx-save-small" data-save="${esc(tender.id)}" aria-label="${saved ? 'Remove from' : 'Add to'} shortlist: ${esc(tender.title)}" aria-pressed="${saved}">${icon(saved ? 'bookmark-check' : 'bookmark')}</button>
@@ -331,7 +375,7 @@
     $('#mx-page-subtitle').textContent = subtitle;
     $('#mx-current-view').textContent = section;
     root.querySelectorAll('.mx-nav [data-view]').forEach(button => button.dataset.view === state.view ? button.setAttribute('aria-current', 'page') : button.removeAttribute('aria-current'));
-    const openRelevant = tenders.filter(tender => isOpen(tender) && tender.matches.length);
+    const openRelevant = tenders.filter(tender => !tender.canonicalId && isOpen(tender) && tender.matches.length);
     const upcoming = openRelevant.filter(closingSoon).sort((a, b) => a.closingAt.localeCompare(b.closingAt));
     const isOverview = state.view === 'daily';
     $('#mx-overview').hidden = !isOverview;
@@ -347,26 +391,34 @@
     const degraded = feed?.sources.some(source => source.status !== 'connected') || feed?.stale;
     const badge = $('#mx-feed-badge');
     badge.textContent = loading ? 'Loading sources' : error ? 'Feed unavailable' : degraded ? 'Partial coverage' : 'Sources current';
+    const buyerWorkspace = state.view === 'accounts' || state.view === 'buyers';
+    badge.hidden = buyerWorkspace;
+    $('#mx-refresh').hidden = buyerWorkspace;
     badge.dataset.health = error || degraded ? 'warning' : loading ? 'loading' : 'connected';
     const feedState = $('#mx-feed-state');
-    feedState.hidden = loading;
+    feedState.hidden = loading || buyerWorkspace;
     feedState.dataset.health = badge.dataset.health;
     feedState.innerHTML = error
       ? `<strong>${esc(error)}</strong><button type="button" class="mx-secondary" data-retry="true">Try again</button>`
       : feed ? `<div><strong>Feed published</strong> ${esc(dateText(feed.generatedAt, true))}${feed.stale ? ' · Official collection overdue' : ''}</div>
         ${lastCheck ? `<span class="mx-feed-check">Checked at ${esc(clock.format(lastCheck))} PKT</span>` : ''}
         <button type="button" class="mx-feed-sources" data-view="sources">View sources</button>` : '';
-    const listView = !['sources', 'profile', 'pursuits'].includes(state.view);
+    const listView = !buyerWorkspace && !['sources', 'profile', 'pursuits'].includes(state.view);
     $('#mx-tender-view').hidden = !listView;
     $('#mx-sources-view').hidden = state.view !== 'sources';
     $('#mx-profile-view').hidden = state.view !== 'profile';
     $('#mx-pursuits-view').hidden = state.view !== 'pursuits';
+    $('#mx-accounts-view').hidden = state.view !== 'accounts';
+    $('#mx-buyers-view').hidden = state.view !== 'buyers';
     $('#mx-search').value = state.search;
     $('#mx-category').value = state.category;
+    $('#mx-buyer-type').value = state.buyerType;
+    $('#mx-notice-sort').value = state.sort;
     $('#mx-lahore-first').checked = state.lahoreFirst;
     $('#mx-ads-only').checked = state.adsOnly;
     root.querySelectorAll('[data-region]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.region === state.region)));
-    $('#mx-sort-label').textContent = state.lahoreFirst ? 'Lahore first · by deadline' : 'Nearest known deadline';
+    const order = { deadline: 'Nearest deadline', published: 'Newest published', buyer: 'Grouped by buyer type' };
+    $('#mx-sort-label').textContent = state.lahoreFirst && state.sort !== 'buyer' ? 'Lahore first · ' + order[state.sort] : order[state.sort];
     if (isOverview) renderOverview(upcoming);
     renderSources();
     if (state.view === 'pursuits') renderPursuits();
@@ -380,8 +432,10 @@
       } else {
         const message = loading ? 'Loading opportunities…' : error ? 'The feed could not be loaded.' :
           state.view === 'shortlist' ? 'Your shortlist is empty.' : 'No opportunities match these filters.';
+        const hint = state.buyerType !== 'all' && state.category !== 'all'
+          ? 'Choose All collected notices to include more service areas.' : 'Change a filter or return to the overview.';
         $('#mx-results').innerHTML = `<div class="mx-empty"><h3>${message}</h3>${loading || error ? '' :
-          '<p>Change a filter or return to the overview.</p><button type="button" class="mx-secondary" data-reset="true">Back to overview</button>'}</div>`;
+          `<p>${hint}</p><button type="button" class="mx-secondary" data-reset="true">Back to overview</button>`}</div>`;
       }
     }
     if (globalThis.lucide?.createIcons) globalThis.lucide.createIcons({ attrs: { width: 16, height: 16 } });
@@ -418,29 +472,66 @@
       if (root.childElementCount) render();
     }
   }
+  const accountsView = globalThis.mountAccountsView($('#mx-accounts-view'), { request: teamRequest, pakistanDay, dateText, esc });
+  const buyerDirectory = globalThis.mountBuyerDirectory($('#mx-buyers-view'), { request: teamRequest, esc, dateText, trackBuyer });
+  function trackBuyer(buyer) {
+    openerId = null;
+    closeTender();
+    state.view = 'accounts';
+    window.scrollTo(0, 0);
+    render(); persist();
+    accountsView.track(buyer);
+  }
   root.addEventListener('click', event => {
     const noticeLink = event.target.closest('a[data-tender]');
     if (noticeLink) openerSection = noticeLink.closest('#mx-upcoming, #mx-results, #mx-pursuits-list');
     const button = event.target.closest('button');
     if (!button || !root.contains(button) || !Object.keys(button.dataset).length) return;
-    if (button.dataset.view) { state.adsOnly = false; state.view = button.dataset.view; state.search = ''; state.region = 'all'; state.category = ['shortlist', 'review'].includes(state.view) ? 'all' : 'relevant'; state.limit = 20; announce(''); window.scrollTo(0, 0); if (state.view === 'pursuits') loadPursuits(); }
+    if (button.dataset.view) {
+      Object.assign(state, { adsOnly: false, view: button.dataset.view, search: '', region: 'all', buyerType: 'all',
+        category: ['shortlist', 'review'].includes(button.dataset.view) ? 'all' : 'relevant', limit: 20 });
+      announce(''); window.scrollTo(0, 0);
+      if (state.view === 'pursuits') loadPursuits();
+      if (state.view === 'accounts') accountsView.load();
+      if (state.view === 'buyers') buyerDirectory.load();
+    }
     else if (button.dataset.region) { state.region = button.dataset.region; state.limit = 20; }
     else if (button.dataset.save) { toggleSave(button.dataset.save); return; }
-    else if (button.dataset.reset) { state.adsOnly = false; state.view = 'daily'; state.region = 'all'; state.category = 'relevant'; state.search = ''; state.limit = 20; }
+    else if (button.dataset.reset) {
+      Object.assign(state, { adsOnly: false, view: 'daily', region: 'all', search: '', category: 'relevant', buyerType: 'all', limit: 20 });
+    }
     else if (button.dataset.more) { state.limit += 20; }
     else if (button.dataset.retry) { announce('Retrying the tender feed…'); loadFeed(); return; }
     else if (Object.hasOwn(button.dataset, 'retryPursuits')) { loadPursuits(); return; }
+    else return;
     render(); persist();
   });
   $('#mx-refresh').addEventListener('click', loadFeed);
   $('#mx-search').addEventListener('input', event => { state.search = event.target.value; state.limit = 20; render(); announce(`${visibleTenders().length} opportunities found.`); persist(); });
   $('#mx-ads-only').addEventListener('change', event => { state.adsOnly = event.target.checked; state.limit = 20; render(); persist(); });
   $('#mx-category').addEventListener('change', event => { state.category = event.target.value; state.limit = 20; render(); persist(); });
+  $('#mx-buyer-type').addEventListener('change', event => { state.buyerType = event.target.value; state.limit = 20; render(); persist(); });
+  $('#mx-notice-sort').addEventListener('change', event => {
+    state.sort = event.target.value;
+    state.limit = 20;
+    render(); persist();
+  });
   $('#mx-lahore-first').addEventListener('change', event => { state.lahoreFirst = event.target.checked; render(); persist(); });
   window.addEventListener('hashchange', updateTenderSheet);
-  window.addEventListener('storage', event => { if (event.key === storageKey) { restore(); render(); } });
-  function refreshVisibleDesk() { if (!document.hidden) { loadFeed(); loadPursuits(); } }
+  window.addEventListener('storage', event => {
+    if (event.key !== storageKey) return;
+    restore(); render();
+    if (state.view === 'accounts') accountsView.load();
+    if (state.view === 'buyers') buyerDirectory.load();
+  });
+  function refreshVisibleDesk() {
+    if (document.hidden) return;
+    loadFeed(); loadPursuits();
+    if (state.view === 'accounts') accountsView.load();
+  }
   document.addEventListener('visibilitychange', refreshVisibleDesk);
   setInterval(refreshVisibleDesk, 300000);
   restore(); render(); loadFeed(); loadPursuits();
+  if (state.view === 'accounts') accountsView.load();
+  if (state.view === 'buyers') buyerDirectory.load();
 })();
