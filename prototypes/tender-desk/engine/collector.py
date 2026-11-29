@@ -38,7 +38,7 @@ RULES = {
     'IT equipment': r'\b(?:laptops?|desktops?|computers?|workstations?|servers?|printers?|scanners?|tablets?|it hardware|it equipment|san storage|data cent(?:er|re))\b',
     'Networking': r'\b(?:network(?:ing|s)?|switch(?:es)?|routers?|firewalls?|wi[ -]?fi|cabling|fiber|fibre|internet connectivity)\b',
     'CCTV': r'\b(?:cctv|surveillance|security cameras?|nvr|dvr|access control)\b',
-    'Software': r'\b(?:software|websites?|web portals?|erp|web applications?|mobile applications?|application development|reporting portal|dashboard)\b',
+    'Software': r'\b(?:software|websites?|web portals?|erp|crm|customer relationship management|web applications?|mobile applications?|application development|reporting portal|dashboard)\b',
     'IT support': r'\b(?:it support|technical support|ict support|it maintenance|computer maintenance|it services|computer repair)\b',
 }
 CITIES = ('Lahore', 'Islamabad', 'Rawalpindi', 'Karachi', 'Multan', 'Faisalabad',

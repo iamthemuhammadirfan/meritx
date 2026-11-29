@@ -56,6 +56,12 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(classify('Stone masonry work at 132KV T/Line under upgradation of GSO Network'), [])
         self.assertEqual(classify('Procurement of Computer Based Interlocking (CBI) signaling system Items'), [])
 
+    def test_crm_tenders_match_software(self):
+        self.assertEqual(classify('Request for Proposal for Development of AI Based Markaz CRM for IT Industry'),
+                         [{'category': 'Software', 'keyword': 'CRM'}])
+        self.assertEqual(classify('Implementation of a customer relationship management system'),
+                         [{'category': 'Software', 'keyword': 'customer relationship management'}])
+
     def test_source_urls_reject_internal_and_script_targets(self):
         for url in ('http://epads.gov.pk/', 'https://127.0.0.1/', 'https://epads.gov.pk.evil.test/', 'javascript:alert(1)', 'https://epads.gov.pk:8443/'):
             with self.assertRaises(ValueError):
