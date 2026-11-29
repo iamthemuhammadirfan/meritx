@@ -33,7 +33,7 @@ async function account(role = 'admin') {
   return { cookie: result.headers['set-cookie'][0].split(';')[0], csrf: result.json().csrf, user: result.json().user, invite };
 }
 test('anonymous visitors cannot read catalog, readiness, private images or team pages', async () => {
-  for (const url of ['/api/tenders', '/api/pursuits', '/api/accounts', '/readyz', '/api/auth/session', '/api/team', `/api/evidence/${'a'.repeat(64)}.png`]) assert.equal((await request(url)).status, 401, url);
+  for (const url of ['/api/tenders', '/api/pursuits', '/api/accounts', '/api/buyers', '/readyz', '/api/auth/session', '/api/team', `/api/evidence/${'a'.repeat(64)}.png`]) assert.equal((await request(url)).status, 401, url);
   assert.equal((await request('/')).headers.location, '/login');
   assert.equal((await request('/team')).headers.location, '/login');
   assert.equal((await request('/login')).status, 200);
@@ -111,6 +111,37 @@ test('buyer accounts are shared privately and edits are revision checked', async
   port = server.address().port;
   assert.deepEqual((await request('/api/accounts', member)).json().accounts, [saved]);
   assert.equal((await request('/accounts/accounts.sqlite3', member)).status, 404);
+});
+test('the private buyer directory exposes sourced company profiles through a read-only endpoint', async () => {
+  const member = await account('member');
+  const response = await request('/api/buyers', member);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  const { buyers, verifiedOn } = response.json();
+  assert.match(verifiedOn, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(buyers.length >= 50);
+  assert.equal(new Set(buyers.map(buyer => buyer.id)).size, buyers.length);
+  assert.equal(new Set(buyers.map(buyer => buyer.name.toLowerCase())).size, buyers.length);
+  assert.ok(buyers.filter(buyer => buyer.sector === 'Biodiesel').length >= 2);
+  assert.ok(buyers.some(buyer => buyer.companyType === 'multinational'));
+  for (const buyer of buyers) {
+    assert.ok(buyer.id && buyer.name && buyer.sector && buyer.route.label);
+    assert.ok(['multinational', 'pakistan'].includes(buyer.companyType));
+    assert.ok(['pakistan', 'global', 'company'].includes(buyer.route.scope));
+    assert.ok(['registration', 'portal', 'procurement', 'tenders', 'company'].includes(buyer.route.kind));
+    assert.equal(buyer.route.scope === 'company', buyer.route.kind === 'company');
+    for (const source of [buyer.pakistanSource, buyer.route.url]) {
+      const url = new URL(source);
+      assert.equal(url.protocol, 'https:');
+      assert.equal(url.username + url.password, '');
+    }
+    if (buyer.route.email) assert.match(buyer.route.email, /^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i);
+  }
+  const head = await request('/api/buyers', { ...member, method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.text, '');
+  assert.equal((await request('/api/buyers', { ...member, body: {} })).status, 405);
+  assert.equal((await request('/data/buyers.json', member)).status, 404);
 });
 test('activation is single-use and issues a secure cookie without storing plaintext credentials', async () => {
   const user = await account();

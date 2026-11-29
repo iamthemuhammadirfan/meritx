@@ -8,6 +8,7 @@ const { gzipSync } = require('node:zlib');
 const { TeamStore, AuthError, SESSION_MS } = require('./auth.cjs');
 const { PursuitStore, tenderId } = require('./pursuits.cjs');
 const { AccountStore } = require('./accounts.cjs');
+const buyerDirectory = require('../data/buyers.json');
 
 const MAX_FEED_BYTES = 12_000_000;
 const MAX_AGE_MS = 36 * 3600 * 1000;
@@ -247,6 +248,7 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
       if (pathname === '/api/auth/session') return json(200, session);
       if (pathname === '/api/pursuits') return json(200, { pursuits: pursuits.list() });
       if (accountsRoute) return json(200, { accounts: accounts.list() });
+      if (pathname === '/api/buyers') return json(200, buyerDirectory);
       if (/^\/api\/evidence\/[a-f0-9]{64}\.png$/.test(pathname)) {
         try {
           const root = await fs.realpath(evidenceRoot);

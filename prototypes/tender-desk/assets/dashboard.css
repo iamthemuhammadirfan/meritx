@@ -264,6 +264,27 @@
 
 .mx-accounts-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 0 19px 14px; }
 .mx-accounts-toolbar .mx-search { flex: 1 1 240px; }
+.mx-directory-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 19px 14px; }
+.mx-directory-verified { color: var(--muted); font-size: 13px; }
+.mx-directory-filters .mx-search { flex: 1 1 235px; }
+.mx-directory-filters select {
+  min-height: 40px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--ink); font-size: 14px;
+}
+.mx-directory-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr) auto; align-items: start; gap: 10px 18px;
+  padding: 14px 19px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.mx-directory-row h3 { font: 750 15px/1.35 Manrope, sans-serif; }
+.mx-directory-row p { margin: 3px 0; color: var(--muted); font-size: 14px; }
+.mx-directory-row a { font-size: 14px; }
+.mx-directory-route {
+  padding-left: 10px; border-left: 2px solid var(--blue); color: var(--ink);
+}
+.mx-directory-route[data-scope='company'] { border-color: var(--line); }
+.mx-directory-route[data-scope='pakistan'] { border-color: var(--teal); }
+.mx-directory-route strong { font-size: 14px; }
+.mx-directory-route div { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .mx-buyer-row {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .75fr) minmax(0, 1fr); gap: 10px 18px;
   padding: 14px 19px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
@@ -361,6 +382,12 @@
   .mx-buyer-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-inline: 11px; }
   .mx-buyer-row > :first-child { grid-column: 1 / -1; }
   .mx-accounts-toolbar { padding-inline: 11px; }
+  .mx-directory-filters, .mx-directory-row { padding-inline: 11px; }
+  .mx-directory-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mx-directory-filters .mx-search, #mx-directory-route { grid-column: 1 / -1; }
+  .mx-directory-filters select { min-width: 0; }
+  .mx-directory-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; }
+  .mx-directory-route { grid-column: 1 / -1; grid-row: 2; }
   .mx-queue-labels { display: none; }
   .mx-tender { grid-template-columns: minmax(0, 1fr) auto 38px; gap: 5px 6px; padding-block: 11px; }
   .mx-row { grid-column: 1 / span 2; }

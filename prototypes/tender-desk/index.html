@@ -9,7 +9,7 @@
   <title>MeritX Tender Desk</title>
   <link rel="stylesheet" href="/assets/heroui.bundle.css?v=hero-workspace-3">
   <link rel="stylesheet" href="/assets/workspace.css?v=hero-workspace-3">
-  <link rel="stylesheet" href="/assets/dashboard.css?v=buyers-1">
+  <link rel="stylesheet" href="/assets/dashboard.css?v=buyer-directory-1">
   <script src="/assets/appearance.js?v=hero-workspace-3" defer></script>
   <script src="/assets/lucide-0.468.0.min.js" defer></script>
 </head>
@@ -27,6 +27,7 @@
         <button class="cursor-interaction" data-view="changes"><i data-lucide="bell" aria-hidden="true"></i>Changes<span class="mx-nav-count" id="mx-changes-count">0</span></button>
         <div class="mx-nav-label">Workspace</div>
         <button class="cursor-interaction" data-view="pursuits"><i data-lucide="clipboard-check" aria-hidden="true"></i>Pursuits</button>
+        <button class="cursor-interaction" data-view="buyers"><i data-lucide="building" aria-hidden="true"></i>Buyer Directory</button>
         <button class="cursor-interaction" data-view="accounts"><i data-lucide="contact-round" aria-hidden="true"></i>Accounts</button>
         <button class="cursor-interaction" data-view="sources"><i data-lucide="radio" aria-hidden="true"></i>Sources</button>
         <button class="cursor-interaction" data-view="review"><i data-lucide="newspaper" aria-hidden="true"></i>Newspaper review</button>
@@ -117,6 +118,21 @@
           <div id="mx-pursuits-list" class="mx-pursuits-list"></div>
           <button type="button" class="button button--outline button--sm" data-retry-pursuits hidden>Retry loading reviews</button>
         </section>
+        <section id="mx-buyers-view" class="mx-queue" hidden aria-label="Pakistan buyer directory">
+          <header class="mx-queue-head">
+            <div><h2>Companies operating in Pakistan</h2><p id="mx-directory-count" aria-live="polite"></p></div>
+            <time class="mx-directory-verified" id="mx-directory-verified"></time>
+          </header>
+          <div class="mx-directory-filters">
+            <label class="mx-search"><i data-lucide="search" aria-hidden="true"></i><input id="mx-directory-search" type="search" aria-label="Search buyers" placeholder="Search companies, sectors or locations…"></label>
+            <select id="mx-directory-sector" aria-label="Sector"><option value="">All sectors</option></select>
+            <select id="mx-directory-company" aria-label="Company type"><option value="">All company types</option><option value="multinational">Multinationals</option><option value="pakistan">Pakistan-based</option></select>
+            <select id="mx-directory-route" aria-label="Procurement access"><option value="">All contact routes</option><option value="pakistan">Pakistan procurement</option><option value="global">Global suppliers</option><option value="company">General company contact</option></select>
+          </div>
+          <div id="mx-directory-list" class="mx-directory-list"></div>
+          <p id="mx-directory-status" class="mx-accounts-status" role="status"></p>
+          <button id="mx-retry-buyers" class="button button--outline button--sm mx-accounts-retry" type="button" hidden>Retry loading buyers</button>
+        </section>
         <section id="mx-accounts-view" class="mx-queue" hidden aria-label="Buyer accounts">
           <header class="mx-queue-head">
             <div><h2>Buyer accounts</h2><p id="mx-accounts-count" aria-live="polite"></p></div>
@@ -163,7 +179,8 @@
 </div>
 <div id="mx-tender-sheet"></div>
 <script src="/assets/tender-details.bundle.js?v=buyers-1" defer></script>
-<script src="/assets/accounts.js?v=buyers-1" defer></script>
-<script src="/assets/dashboard.js?v=buyers-1" defer></script>
+<script src="/assets/accounts.js?v=buyer-directory-1" defer></script>
+<script src="/assets/buyers.js?v=buyer-directory-1" defer></script>
+<script src="/assets/dashboard.js?v=buyer-directory-1" defer></script>
 </body>
 </html>

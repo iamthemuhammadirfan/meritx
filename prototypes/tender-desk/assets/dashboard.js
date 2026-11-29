@@ -36,6 +36,7 @@
     changes: ['Tender changes', 'Amendments and changes observed during collection.', 'Changes'],
     pursuits: ['Pursuits', 'Decide which tenders to bid on and track the evidence that supports each decision.', 'Pursuits'],
     accounts: ['Accounts', 'Track vendor registration and the next follow-up for each buyer.', 'Accounts'],
+    buyers: ['Buyer Directory', 'Find buyers in Pakistan and see how to reach their procurement teams.', 'Buyer Directory'],
     sources: ['Tender sources', 'Collection status and coverage for each source.', 'Sources'],
     review: ['Newspaper review', 'Check extracted candidates against their original advertisements.', 'Newspaper review'],
     profile: ['Company profile', 'MeritX service areas and preferred coverage.', 'Company profile'],
@@ -390,23 +391,25 @@
     const degraded = feed?.sources.some(source => source.status !== 'connected') || feed?.stale;
     const badge = $('#mx-feed-badge');
     badge.textContent = loading ? 'Loading sources' : error ? 'Feed unavailable' : degraded ? 'Partial coverage' : 'Sources current';
-    badge.hidden = state.view === 'accounts';
-    $('#mx-refresh').hidden = state.view === 'accounts';
+    const buyerWorkspace = state.view === 'accounts' || state.view === 'buyers';
+    badge.hidden = buyerWorkspace;
+    $('#mx-refresh').hidden = buyerWorkspace;
     badge.dataset.health = error || degraded ? 'warning' : loading ? 'loading' : 'connected';
     const feedState = $('#mx-feed-state');
-    feedState.hidden = loading || state.view === 'accounts';
+    feedState.hidden = loading || buyerWorkspace;
     feedState.dataset.health = badge.dataset.health;
     feedState.innerHTML = error
       ? `<strong>${esc(error)}</strong><button type="button" class="mx-secondary" data-retry="true">Try again</button>`
       : feed ? `<div><strong>Feed published</strong> ${esc(dateText(feed.generatedAt, true))}${feed.stale ? ' · Official collection overdue' : ''}</div>
         ${lastCheck ? `<span class="mx-feed-check">Checked at ${esc(clock.format(lastCheck))} PKT</span>` : ''}
         <button type="button" class="mx-feed-sources" data-view="sources">View sources</button>` : '';
-    const listView = !['sources', 'profile', 'pursuits', 'accounts'].includes(state.view);
+    const listView = !buyerWorkspace && !['sources', 'profile', 'pursuits'].includes(state.view);
     $('#mx-tender-view').hidden = !listView;
     $('#mx-sources-view').hidden = state.view !== 'sources';
     $('#mx-profile-view').hidden = state.view !== 'profile';
     $('#mx-pursuits-view').hidden = state.view !== 'pursuits';
     $('#mx-accounts-view').hidden = state.view !== 'accounts';
+    $('#mx-buyers-view').hidden = state.view !== 'buyers';
     $('#mx-search').value = state.search;
     $('#mx-category').value = state.category;
     $('#mx-buyer-type').value = state.buyerType;
@@ -470,6 +473,7 @@
     }
   }
   const accountsView = globalThis.mountAccountsView($('#mx-accounts-view'), { request: teamRequest, pakistanDay, dateText, esc });
+  const buyerDirectory = globalThis.mountBuyerDirectory($('#mx-buyers-view'), { request: teamRequest, esc, dateText, trackBuyer });
   function trackBuyer(buyer) {
     openerId = null;
     closeTender();
@@ -489,6 +493,7 @@
       announce(''); window.scrollTo(0, 0);
       if (state.view === 'pursuits') loadPursuits();
       if (state.view === 'accounts') accountsView.load();
+      if (state.view === 'buyers') buyerDirectory.load();
     }
     else if (button.dataset.region) { state.region = button.dataset.region; state.limit = 20; }
     else if (button.dataset.save) { toggleSave(button.dataset.save); return; }
@@ -517,6 +522,7 @@
     if (event.key !== storageKey) return;
     restore(); render();
     if (state.view === 'accounts') accountsView.load();
+    if (state.view === 'buyers') buyerDirectory.load();
   });
   function refreshVisibleDesk() {
     if (document.hidden) return;
@@ -527,4 +533,5 @@
   setInterval(refreshVisibleDesk, 300000);
   restore(); render(); loadFeed(); loadPursuits();
   if (state.view === 'accounts') accountsView.load();
+  if (state.view === 'buyers') buyerDirectory.load();
 })();

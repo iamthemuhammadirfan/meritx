@@ -1,0 +1,702 @@
+{
+  "verifiedOn": "2026-11-30",
+  "buyers": [
+    {
+      "id": "abb",
+      "name": "ABB Power & Automation Pakistan",
+      "sector": "Industrial technology",
+      "companyType": "multinational",
+      "city": "Lahore",
+      "alias": "ABB Power & Automation (Private) Limited",
+      "pakistanSource": "https://www.oicci.org/members-directory/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "ABB supplier portal",
+        "url": "https://www.abb.com/global/en/company/about/supplying"
+      }
+    },
+    {
+      "id": "abbott",
+      "name": "Abbott Laboratories Pakistan",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "multinational",
+      "alias": "Abbott Laboratories (Pakistan) Limited",
+      "pakistanSource": "https://www.pk.abbott/about-us/abbott-in-pakistan.html",
+      "route": {
+        "scope": "pakistan",
+        "kind": "procurement",
+        "label": "Abbott Pakistan prospective suppliers",
+        "url": "https://www.pk.abbott/partners/suppliers.html",
+        "email": "supplier@abbott.com",
+        "note": "Include your line of business in the subject line."
+      }
+    },
+    {
+      "id": "acco",
+      "name": "ACCO Construction",
+      "sector": "Construction & engineering",
+      "companyType": "pakistan",
+      "pakistanSource": "https://acco.com.pk/suppliers/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Supplier and vendor registration",
+        "url": "https://acco.com.pk/suppliers/"
+      }
+    },
+    {
+      "id": "ailaaj",
+      "name": "Ailaaj",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "pakistan",
+      "pakistanSource": "https://vendors.ailaaj.com/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Ailaaj Vendor Network",
+        "url": "https://vendors.ailaaj.com/"
+      }
+    },
+    {
+      "id": "air-pharma",
+      "name": "Air Pharma",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "pakistan",
+      "pakistanSource": "https://airpharma.com.pk/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Supplier registration",
+        "url": "https://airpharma.com.pk/supplier/register"
+      }
+    },
+    {
+      "id": "amcorp",
+      "name": "AMCORP",
+      "sector": "Construction & engineering",
+      "companyType": "pakistan",
+      "pakistanSource": "https://www.amcorp.com.pk/become-our-vender",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Become a vendor",
+        "url": "https://www.amcorp.com.pk/become-our-vender"
+      }
+    },
+    {
+      "id": "attock-petroleum",
+      "name": "Attock Petroleum Limited",
+      "sector": "Energy & fuels",
+      "companyType": "pakistan",
+      "pakistanSource": "https://www.apl.com.pk/procurement/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "tenders",
+        "label": "Attock Petroleum procurement",
+        "url": "https://www.apl.com.pk/procurement/"
+      }
+    },
+    {
+      "id": "basf",
+      "name": "BASF Pakistan",
+      "sector": "Chemicals & materials",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.basf.com/dam/jcr%3A6a30f653-ac72-46cf-85c4-0299c21dd774/basf/www/pk/documents/en/about-us/BASF-in-Pakistan-Backgrounder-2024.pdf",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "BASF Strategic Procurement Suite",
+        "url": "https://www.basf.com/global/en/who-we-are/organization/suppliers-and-partners/applications-and-systems/strategic-procurement-suite"
+      }
+    },
+    {
+      "id": "bayer",
+      "name": "Bayer Pakistan",
+      "sector": "Agriculture & crop science",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.bayer.com/en/pakistan/contact-us",
+      "route": {
+        "scope": "global",
+        "kind": "procurement",
+        "label": "Contact Bayer Procurement Support",
+        "url": "https://www.bayer.com/en/about-us/supplier-information",
+        "note": "Includes a procurement support form and supplier resources."
+      }
+    },
+    {
+      "id": "bio-tech-energy",
+      "name": "Bio Tech Energy (Pvt.) Ltd.",
+      "sector": "Biodiesel",
+      "companyType": "pakistan",
+      "city": "Sheikhupura",
+      "pakistanSource": "https://www.btechenergy.com/about-us",
+      "route": {
+        "scope": "company",
+        "kind": "company",
+        "label": "Company contact",
+        "url": "https://www.btechenergy.com/",
+        "email": "info@btechenergy.com",
+        "note": "Use the general company inbox to ask for IT purchasing."
+      }
+    },
+    {
+      "id": "cisco",
+      "name": "Cisco Systems Pakistan",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.cisco.com/c/m/en_us/about/supplier-info/access-non-mfg/pakistan-purchase-order-terms.html",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Cisco invited supplier guidance",
+        "url": "https://www.cisco.com/c/en/us/about/suppliers/resources/invited-supplier-guidelines.html",
+        "note": "Onboarding guidance for invited suppliers."
+      }
+    },
+    {
+      "id": "citi",
+      "name": "Citi Pakistan",
+      "sector": "Banking & financial services",
+      "companyType": "multinational",
+      "alias": "Citibank",
+      "pakistanSource": "https://www.citigroup.com/citi/about/countries-and-jurisdictions/pakistan.html",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Citi supplier resources",
+        "url": "https://www.citigroup.com/global/suppliers"
+      }
+    },
+    {
+      "id": "dhl",
+      "name": "DHL Express Pakistan",
+      "sector": "Logistics & terminals",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.dhl.com/pk-en/home/express/help-and-support/contact-dhl-express.html",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "DHL Group supplier portal",
+        "url": "https://group.dhl.com/en/about-us/supplier-portal.html"
+      }
+    },
+    {
+      "id": "emirates",
+      "name": "Emirates",
+      "sector": "Airlines",
+      "companyType": "multinational",
+      "city": "Karachi",
+      "pakistanSource": "https://www.emirates.com/us/english/help/offices/KHI/karachi/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Emirates Group procurement",
+        "url": "https://www.theemiratesgroup.com/procurement"
+      }
+    },
+    {
+      "id": "ericsson",
+      "name": "Ericsson Pakistan",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.ericsson.com/en/about-us/company-facts/ericsson-worldwide/pakistan",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Ericsson Strategic Sourcing Suite",
+        "url": "https://www.ericsson.com/en/about-us/sourcing/supplier-and-partner-resources/e-sourcing"
+      }
+    },
+    {
+      "id": "etihad",
+      "name": "Etihad Airways",
+      "sector": "Airlines",
+      "companyType": "multinational",
+      "city": "Karachi",
+      "pakistanSource": "https://www.etihad.com/en-pl/news/etihad-goes-four-daily-to-karachi",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Etihad sourcing and procurement",
+        "url": "https://www.etihad.com/en-pt/about-us/procurement"
+      }
+    },
+    {
+      "id": "fatima",
+      "name": "Fatima Fertilizer Company Limited",
+      "sector": "Agriculture & crop science",
+      "companyType": "pakistan",
+      "alias": "Fatima Group",
+      "pakistanSource": "https://www.fatima-group.com/fertilizer/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "portal",
+        "label": "Fatima Group iSupplier",
+        "url": "https://www.fatima-group.com/isupplier/",
+        "note": "Group-level bidding and supplier resources."
+      }
+    },
+    {
+      "id": "fauji-cement",
+      "name": "Fauji Cement Company Limited",
+      "sector": "Construction & engineering",
+      "companyType": "pakistan",
+      "alias": "FCCL",
+      "pakistanSource": "https://fccl.com.pk/eng/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Supplier and contractor registration form",
+        "url": "https://fccl.com.pk/eng/wp-content/uploads/2025/02/Registration-Form-Proc.pdf",
+        "note": "Issuer registration form. Confirm current submission instructions."
+      }
+    },
+    {
+      "id": "gsk",
+      "name": "GSK Pakistan Limited",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "multinational",
+      "alias": "GlaxoSmithKline",
+      "pakistanSource": "https://pk.gsk.com/en-pk/locations/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "GSK supplier portal",
+        "url": "https://supplier.gsk.com/?lang=en",
+        "note": "Supplier support and registration for invited suppliers."
+      }
+    },
+    {
+      "id": "haleon",
+      "name": "Haleon Pakistan Limited",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.haleon.pk/who-we-are/our-locations/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Haleon supplier hub",
+        "url": "https://www.haleon.com/our-impact/supplier-hub"
+      }
+    },
+    {
+      "id": "hitachi-energy",
+      "name": "Hitachi Energy Pakistan",
+      "sector": "Industrial technology",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.hitachienergy.com/company/company-profile/country-and-regional-information/pakistan",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Supplier Interest Registry",
+        "url": "https://supplier-interest-registry.hitachienergy.com/"
+      }
+    },
+    {
+      "id": "huawei",
+      "name": "Huawei Technologies Pakistan",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "pakistanSource": "https://e.huawei.com/en/about/global-branch-office",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Huawei supplier registration",
+        "url": "https://supplier.huawei.com/supplier/register-step-two.html"
+      }
+    },
+    {
+      "id": "hydroshield",
+      "name": "HydroShield Pakistan",
+      "sector": "Construction & engineering",
+      "companyType": "pakistan",
+      "city": "Karachi",
+      "pakistanSource": "https://hydrosheildpakistan.com/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "HydroShield vendor registration",
+        "url": "https://hydrosheildpakistan.com/vendor-registration",
+        "email": "Hydroshieldpakistan@gmail.com",
+        "note": "The form prepares an email application for the vendor team."
+      }
+    },
+    {
+      "id": "ibm",
+      "name": "IBM Pakistan",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.ibm.com/procurement/sitc",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Buy@IBM supplier resources",
+        "url": "https://www.ibm.com/procurement/buy-at-ibm/supplier-guides"
+      }
+    },
+    {
+      "id": "imc",
+      "name": "IMC Hospital",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "pakistan",
+      "city": "Lahore",
+      "alias": "Integrated Medical Care",
+      "pakistanSource": "https://www.imchospital.com.pk/apply/vendor-registration",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "IMC Hospital vendor registration",
+        "url": "https://www.imchospital.com.pk/apply/vendor-registration"
+      }
+    },
+    {
+      "id": "jazz",
+      "name": "Jazz (Pakistan Mobile Communications Limited)",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "alias": "PMCL VEON",
+      "pakistanSource": "https://jazz.com.pk/registration-portal",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Jazz supplier registration",
+        "url": "https://jazz.com.pk/registration-portal"
+      }
+    },
+    {
+      "id": "k-electric",
+      "name": "K-Electric",
+      "sector": "Energy & fuels",
+      "companyType": "pakistan",
+      "city": "Karachi",
+      "alias": "KE",
+      "pakistanSource": "https://ke.com.pk/suppliers/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "K-Electric suppliers and tenders",
+        "url": "https://ke.com.pk/suppliers/",
+        "email": "ariba.helpdesk@ke.com.pk",
+        "note": "Email is for supplier registration and SAP Ariba assistance."
+      }
+    },
+    {
+      "id": "maersk",
+      "name": "Maersk Pakistan",
+      "sector": "Logistics & terminals",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.maersk.com/local-information/imea/pakistan",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Maersk supplier database registration",
+        "url": "https://www.maersk.com/procurement/how-to-reach-us"
+      }
+    },
+    {
+      "id": "mondelez",
+      "name": "Mondelēz Pakistan",
+      "sector": "Food & consumer goods",
+      "companyType": "multinational",
+      "alias": "Mondelez Kraft Foods",
+      "pakistanSource": "https://www.mondelezinternational.com/pakistan/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Mondelēz Supplier Central information",
+        "url": "https://www.mondelezinternational.com/procurement/suppliers/"
+      }
+    },
+    {
+      "id": "nestle",
+      "name": "Nestlé Pakistan Limited",
+      "sector": "Food & consumer goods",
+      "companyType": "multinational",
+      "alias": "Nestle",
+      "pakistanSource": "https://www.nestle.pk/aboutus/nestleinpakistan/nestle-in-pakistan",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Nestlé supplier portal",
+        "url": "https://www.nestle.com/info/suppliers",
+        "note": "Portal for active suppliers."
+      }
+    },
+    {
+      "id": "nokia",
+      "name": "Nokia Pakistan",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.nokia.com/contact-us/worldwide-offices/middle-east-and-africa/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Nokia supplier portal",
+        "url": "https://www.nokia.com/extranet-access/",
+        "note": "Portal for selected suppliers."
+      }
+    },
+    {
+      "id": "nutrifuel",
+      "name": "NutriFuel",
+      "sector": "Biodiesel",
+      "companyType": "pakistan",
+      "alias": "Siddique Holdings",
+      "pakistanSource": "https://www.nutrifuel.pk/",
+      "route": {
+        "scope": "company",
+        "kind": "company",
+        "label": "NutriFuel contact",
+        "url": "https://www.nutrifuel.pk/",
+        "note": "Use the published general contact to ask for the procurement desk.",
+        "email": "info@nutrifuel.pk"
+      }
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle Pakistan",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.oracle.com/apac/corporate/contact/field-offices/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Oracle APAC supplier resources",
+        "url": "https://www.oracle.com/apac/corporate/suppliers/"
+      }
+    },
+    {
+      "id": "pakistan-tobacco",
+      "name": "Pakistan Tobacco Company Limited",
+      "sector": "Food & consumer goods",
+      "companyType": "multinational",
+      "alias": "BAT British American Tobacco",
+      "pakistanSource": "https://www.bat.com/contact-us/global-directory/pakistan",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "PTC supplier registration",
+        "url": "https://www.ptc.com.pk/en/besupplier"
+      }
+    },
+    {
+      "id": "pepsico",
+      "name": "PepsiCo Pakistan",
+      "sector": "Food & consumer goods",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.pepsico.com.pk/who-we-are/about-pepsico",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "PepsiCo supplier resources",
+        "url": "https://www.pepsico.com/en/suppliers",
+        "note": "Includes vendor support and portal resources."
+      }
+    },
+    {
+      "id": "philip-morris",
+      "name": "Philip Morris Pakistan Limited",
+      "sector": "Food & consumer goods",
+      "companyType": "multinational",
+      "alias": "PMI",
+      "pakistanSource": "https://www.pmi.com/markets/pakistan/en/about-us/overview",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "PMI supplier platforms",
+        "url": "https://www.pmi.com/suppliers/platforms-how-to-invoice-pmi"
+      }
+    },
+    {
+      "id": "qatar-airways",
+      "name": "Qatar Airways",
+      "sector": "Airlines",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.qatarairways.com/en/destinations/flights-to-doha/from-karachi.html/",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Qatar Airways e-procurement",
+        "url": "https://www.qatarairways.com/en-ae/eprocurement.html"
+      }
+    },
+    {
+      "id": "roche",
+      "name": "Roche Pakistan",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.roche.com.pk/contact",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Roche supplier portal and tools",
+        "url": "https://suppliers.roche.com/"
+      }
+    },
+    {
+      "id": "schneider-electric",
+      "name": "Schneider Electric Pakistan",
+      "sector": "Industrial technology",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.se.com/pk/en/",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Become a Schneider Electric supplier",
+        "url": "https://www.se.com/ww/en/about-us/suppliers/become-a-supplier/"
+      }
+    },
+    {
+      "id": "sgs",
+      "name": "SGS Pakistan",
+      "sector": "Testing & certification",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.sgs.com/en-pk/our-company/suppliers",
+      "route": {
+        "scope": "pakistan",
+        "kind": "portal",
+        "label": "SGS Pakistan Suppliers’ Corner",
+        "url": "https://www.sgs.com/en-pk/our-company/suppliers/suppliers-corner"
+      }
+    },
+    {
+      "id": "shifa-hospitals",
+      "name": "Shifa International Hospitals Limited",
+      "sector": "Pharmaceuticals & healthcare",
+      "companyType": "pakistan",
+      "city": "Islamabad",
+      "alias": "Shifa Hospital",
+      "pakistanSource": "https://www.shifa.com.pk/investor-relations",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Shifa vendor management registration",
+        "url": "https://vms.shifa.com.pk/auth/registration"
+      }
+    },
+    {
+      "id": "siemens",
+      "name": "Siemens Pakistan Engineering",
+      "sector": "Industrial technology",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.siemens.com/en-gb/company/investor-relations-pakistan/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Siemens supplier portal",
+        "url": "https://www.siemens.com/en-us/company/about/supply-chain-management/supplier-cockpit/"
+      }
+    },
+    {
+      "id": "sapt",
+      "name": "South Asia Pakistan Terminals Limited",
+      "sector": "Logistics & terminals",
+      "companyType": "multinational",
+      "city": "Karachi",
+      "alias": "Hutchison Ports SAPT",
+      "pakistanSource": "https://sapt.com.pk/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "SAPT supplier registration form",
+        "url": "https://sapt.com.pk/content/uploads/Supplier%20Registration%20Form%20-%20SAPT%20-%20V2.pdf"
+      }
+    },
+    {
+      "id": "standard-chartered",
+      "name": "Standard Chartered Bank Pakistan",
+      "sector": "Banking & financial services",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.sc.com/pk/",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Standard Chartered supplier relationships",
+        "url": "https://www.sc.com/en/suppliers/suppliers-partnership/"
+      }
+    },
+    {
+      "id": "syngenta",
+      "name": "Syngenta Pakistan",
+      "sector": "Agriculture & crop science",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.syngenta.com.pk/contact-us",
+      "route": {
+        "scope": "global",
+        "kind": "portal",
+        "label": "Syngenta Ariba supplier portal",
+        "url": "https://www.syngenta.com/company/supplier-center/ariba-supplier-portal"
+      }
+    },
+    {
+      "id": "tetra-pak",
+      "name": "Tetra Pak Pakistan",
+      "sector": "Packaging & materials",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.tetrapak.com/en-pk/suppliers/digital-procurement",
+      "route": {
+        "scope": "pakistan",
+        "kind": "portal",
+        "label": "Pakistan digital procurement and supplier onboarding",
+        "url": "https://www.tetrapak.com/en-pk/suppliers/digital-procurement"
+      }
+    },
+    {
+      "id": "coca-cola",
+      "name": "The Coca-Cola Company in Pakistan",
+      "sector": "Food & consumer goods",
+      "companyType": "multinational",
+      "alias": "Coca Cola",
+      "pakistanSource": "https://www.coca-cola.com/pk/en/about-us/history/coca-cola-pakistan",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Coca-Cola supplier registration",
+        "url": "https://www.coca-colacompany.com/policies-and-practices/human-and-workplace-rights/supplier-requirements",
+        "note": "Coca-Cola group route. Bottling partners manage their own supplier relationships."
+      }
+    },
+    {
+      "id": "unilever",
+      "name": "Unilever Pakistan",
+      "sector": "Food & consumer goods",
+      "companyType": "multinational",
+      "pakistanSource": "https://www.unilever.pk/",
+      "route": {
+        "scope": "global",
+        "kind": "registration",
+        "label": "Becoming a Unilever supplier",
+        "url": "https://www.unilever.com/suppliers/becoming-a-unilever-supplier/"
+      }
+    },
+    {
+      "id": "wafi",
+      "name": "Wafi Energy Pakistan Limited",
+      "sector": "Energy & fuels",
+      "companyType": "multinational",
+      "alias": "Shell Pakistan",
+      "pakistanSource": "https://wafi-energy.com/corporate-information/",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "Become a Wafi Energy Pakistan vendor",
+        "url": "https://wafi-energy.com/become-our-vendor/"
+      }
+    },
+    {
+      "id": "zong",
+      "name": "Zong (CMPak Limited)",
+      "sector": "Telecom & IT",
+      "companyType": "multinational",
+      "alias": "China Mobile Pakistan",
+      "pakistanSource": "https://www.zong.com.pk/procurement",
+      "route": {
+        "scope": "pakistan",
+        "kind": "registration",
+        "label": "CMPak supplier registration",
+        "url": "https://www.zong.com.pk/procurement/terms-and-conditions"
+      }
+    }
+  ]
+}

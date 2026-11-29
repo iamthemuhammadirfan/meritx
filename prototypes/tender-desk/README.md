@@ -34,6 +34,12 @@ On development, **Accounts → Add account** creates a shared private record for
 
 The app creates `accounts/accounts.sqlite3` next to the private team store on first use. Persist and back up this database alongside bid reviews. The app's authenticated Node release includes `api/accounts.cjs`, `api/private-db.cjs` and `assets/accounts.js`. The three new notice sources run through the existing Python collector and use its existing schedule.
 
+## Buyer Directory
+
+Search for a company, alias, sector or listed location and filter by sector, company type and procurement access. Each profile links to a source confirming Pakistan operations and the company's published supplier route. Pakistan procurement, group-wide supplier resources and general company contacts have distinct labels. **Track buyer** opens the existing account or prefills a new shared account for registration and follow-up.
+
+The inaugural directory is a manually verified snapshot in `data/buyers.json`. Add or update entries there after checking the Pakistan operation and supplier links. Update `verifiedOn` when rechecking the directory. Include `data/buyers.json` in the private Node application root alongside `api/` and `assets/`. The read-only `/api/buyers` endpoint requires a team session.
+
 ## Public application and private collector
 
 The current live release serves `index.html`, `assets/` and `/api/tenders` from the private Node application root at `~/meritx-tender-web/releases/9d5ac48/`. The subdomain document root contains routing/security configuration only. `/api/tenders.php` is retired. Fonts and Lucide, including their licenses, are self-hosted. The browser loads the snapshot on opening and refreshes it every five minutes while visible; it never launches a crawl.

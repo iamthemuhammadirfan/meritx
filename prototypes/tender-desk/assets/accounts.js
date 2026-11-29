@@ -96,7 +96,11 @@ globalThis.mountAccountsView = (panel, { request, pakistanDay, dateText, esc }) 
       name: buyer.name, city: buyer.city, type: buyer.type === 'private' ? 'company' : buyer.type,
       contact: buyer.contactLabel, contactDetails: [buyer.email, buyer.phone].filter(Boolean).join(' · '),
       registrationUrl: buyer.registration || '',
-      notes: [buyer.website && `Organization website ${buyer.website}`, buyer.contactSource && `Procurement contact source ${buyer.contactSource}`].filter(Boolean).join('\n'),
+      notes: [
+        buyer.website && `Organization website ${buyer.website}`,
+        buyer.pakistanSource && buyer.pakistanSource !== buyer.contactSource && `Pakistan operation source ${buyer.pakistanSource}`,
+        buyer.contactSource && `${buyer.sourceLabel || 'Procurement contact source'} ${buyer.contactSource}`,
+      ].filter(Boolean).join('\n'),
     });
   }
 
