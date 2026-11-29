@@ -12,11 +12,11 @@ globalThis.mountAccountsView = (panel, { request, pakistanDay, dateText, esc }) 
   const retry = $('#mx-retry-accounts');
   const add = $('#mx-add-account');
   const fields = Array.from(form.querySelectorAll('[name]'));
-  const types = { company: 'Private company', ngo: 'NGO', un: 'UN agency' };
+  const types = { company: 'Private organization', ngo: 'NGO', un: 'UN agency' };
   const registrations = Object.fromEntries(Array.from(form.elements.registration.options, option => [option.value, option.label]));
   const records = new Map();
   let editing;
-  let loading = false;
+  let loading;
   let loaded = false;
   let saving = false;
 
@@ -55,9 +55,7 @@ globalThis.mountAccountsView = (panel, { request, pakistanDay, dateText, esc }) 
     }
   }
 
-  async function load() {
-    if (loading) return;
-    loading = true;
+  async function refresh() {
     if (!loaded) status.textContent = 'Loading accounts…';
     retry.hidden = true;
     try {
@@ -69,18 +67,37 @@ globalThis.mountAccountsView = (panel, { request, pakistanDay, dateText, esc }) 
       status.textContent = 'Accounts could not be refreshed.';
       retry.hidden = false;
     } finally {
-      loading = false;
       render();
     }
   }
 
-  function open(account) {
+  function load() {
+    return loading ??= refresh().finally(() => { loading = undefined; });
+  }
+
+  function open(account, initial = {}) {
     editing = account;
     form.reset();
-    if (account) fields.forEach(field => { field.value = account[field.name]; });
+    for (const field of fields) {
+      const value = (account || initial)[field.name];
+      if (value !== undefined) field.value = value;
+    }
     saveStatus.textContent = '';
     $('#mx-account-dialog-title').textContent = account ? 'Edit account' : 'Add account';
     dialog.showModal();
+  }
+
+  async function track(buyer) {
+    await load();
+    const nameKey = name => name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+    const existing = [...records.values()].find(account => nameKey(account.name) === nameKey(buyer.name));
+    if (dialog.open || panel.hidden) return;
+    open(existing, {
+      name: buyer.name, city: buyer.city, type: buyer.type === 'private' ? 'company' : buyer.type,
+      contact: buyer.contactLabel, contactDetails: [buyer.email, buyer.phone].filter(Boolean).join(' · '),
+      registrationUrl: buyer.registration || '',
+      notes: [buyer.website && `Organization website ${buyer.website}`, buyer.contactSource && `Procurement contact source ${buyer.contactSource}`].filter(Boolean).join('\n'),
+    });
   }
 
   add.addEventListener('click', () => open());
@@ -117,5 +134,5 @@ globalThis.mountAccountsView = (panel, { request, pakistanDay, dateText, esc }) 
       form.querySelectorAll('fieldset, button').forEach(control => { control.disabled = false; });
     }
   });
-  return { load };
+  return { load, track };
 };

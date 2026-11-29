@@ -60,11 +60,13 @@ test('public projection excludes future private root, tender and nested fields',
   }];
   payload.tenders[0].location.privateSiteCode = 'private-site';
   payload.tenders[0].documents = [{ label: 'Document', url: 'https://epads.gov.pk/doc', privateToken: 'private-token' }];
+  payload.tenders[0].buyerDetails = { organizationName: 'Issuer', contactEmail: 'procurement@example.com', unrecognized: 'private-account-note' };
   await write();
   const response = await request();
   assert.equal(response.status, 200);
   assert.equal(response.body.includes('private-'), false);
   assert.equal(response.json().tenders[0].title, 'Laptops in Lahore');
+  assert.deepEqual(response.json().tenders[0].buyerDetails, { organizationName: 'Issuer', contactEmail: 'procurement@example.com' });
   assert.equal(response.json().tenders[0].advertisements[0].reference, 'TS0000017278E');
   assert.equal(response.json().stale, false);
 });

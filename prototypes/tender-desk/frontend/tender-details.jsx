@@ -34,8 +34,25 @@ function SourceLinks({ source, links, evidenceId }) {
   );
 }
 
-function TenderDetails({ detail, descriptionId, onToggleSave, onPursue, onSaveReview, onDirtyChange, confirmClose }) {
-  const { tender, facts, source, links, evidenceId, saved, dateText, pursuit, openReview, retained } = detail;
+function BuyerDetails({ buyer, onTrackBuyer }) {
+  return <section className="mx-buyer-contact" aria-label="Buyer and procurement contact">
+    <header>
+      <div><h3>Buyer and procurement contact</h3><p>{[buyer.name, buyer.city].filter(Boolean).join(' · ')}</p></div>
+      <Button variant="outline" size="sm" onPress={() => onTrackBuyer(buyer)}>Track buyer</Button>
+    </header>
+    {buyer.contactLabel && <p><strong>{buyer.contactLabel}</strong></p>}
+    {buyer.email && <a href={`mailto:${buyer.email}`}>{buyer.email}</a>}
+    {buyer.phone && <p>{buyer.phone}</p>}
+    <div className="mx-buyer-contact-links">
+      {buyer.website && <a href={buyer.website} target="_blank" rel="noopener noreferrer">Organization website ↗</a>}
+      {buyer.registration && <a href={buyer.registration} target="_blank" rel="noopener noreferrer">Vendor portal ↗</a>}
+      {buyer.contactSource && <a href={buyer.contactSource} target="_blank" rel="noopener noreferrer">Contact source ↗</a>}
+    </div>
+  </section>;
+}
+
+function TenderDetails({ detail, descriptionId, onToggleSave, onPursue, onSaveReview, onTrackBuyer, onDirtyChange, confirmClose }) {
+  const { tender, buyer, buyerLabel, facts, source, links, evidenceId, saved, dateText, pursuit, openReview, retained } = detail;
   const match = tender.matches[0];
   const warning = tender.deadlineWarning || tender.detailWarning;
   const formId = useId();
@@ -58,7 +75,7 @@ function TenderDetails({ detail, descriptionId, onToggleSave, onPursue, onSaveRe
   return (
     <>
       <Drawer.Header className="mx-sheet-head">
-        <div className="mx-sheet-context"><span>{tender.newspaper ? 'Newspaper candidate' : tender.region || 'Official notice'}</span>{tender.reference && <span>{tender.reference}</span>}</div>
+        <div className="mx-sheet-context"><span>{tender.newspaper ? 'Newspaper candidate' : buyerLabel || tender.region || 'Procurement notice'}</span>{tender.reference && <span>{tender.reference}</span>}</div>
         <Drawer.Heading className="mx-sheet-title">{tender.title}</Drawer.Heading>
         <p className="mx-sheet-description" id={descriptionId}>{tender.buyer || tender.sourceName}</p>
         <Drawer.CloseTrigger className="mx-sheet-close" aria-label="Close tender details" />
@@ -79,6 +96,7 @@ function TenderDetails({ detail, descriptionId, onToggleSave, onPursue, onSaveRe
           {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
         <SourceLinks key={tender.id} source={source} links={links} evidenceId={evidenceId} />
+        {buyer && <BuyerDetails buyer={buyer} onTrackBuyer={onTrackBuyer} />}
         {match && <section className="mx-sheet-section">
           <h3>MeritX service match</h3>
           <p>{tender.newspaper ? 'Extracted ad text' : 'Notice title'} contains “{match.keyword}”, matching {match.category}. Check the source for specifications and eligibility.</p>
@@ -109,7 +127,7 @@ function TenderDetails({ detail, descriptionId, onToggleSave, onPursue, onSaveRe
   );
 }
 
-function TenderDrawer({ detail, onClose, onAfterClose, onToggleSave, onPursue, onSaveReview }) {
+function TenderDrawer({ detail, onClose, onAfterClose, onToggleSave, onPursue, onSaveReview, onTrackBuyer }) {
   const descriptionId = useId();
   const wasOpen = useRef(false);
   const dirty = useRef(false);
@@ -132,7 +150,7 @@ function TenderDrawer({ detail, onClose, onAfterClose, onToggleSave, onPursue, o
         <Drawer.Content placement="right" className="mx-drawer-content">
           <Drawer.Dialog className="mx-drawer-dialog" aria-describedby={descriptionId}>
             <TenderDetails key={detail.tender.id} detail={detail} descriptionId={descriptionId} onToggleSave={onToggleSave}
-              onPursue={onPursue} onSaveReview={onSaveReview}
+              onPursue={onPursue} onSaveReview={onSaveReview} onTrackBuyer={onTrackBuyer}
               onDirtyChange={value => { dirty.current = value; }} confirmClose={confirmClose} />
           </Drawer.Dialog>
         </Drawer.Content>

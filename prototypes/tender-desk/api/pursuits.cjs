@@ -76,10 +76,10 @@ class PursuitStore {
   }
 
   create(tender, user) {
-    const { id, reference, title, buyer, region, buyerType, procurementType, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
-      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineWarning, detailWarning } = tender;
-    const snapshot = { id, reference, title, buyer, region, buyerType, procurementType, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
-      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineWarning, detailWarning };
+    const { id, reference, title, buyer, buyerDetails, region, buyerType, procurementType, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
+      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineBasis, deadlineWarning, detailWarning } = tender;
+    const snapshot = { id, reference, title, buyer, buyerDetails, region, buyerType, procurementType, sourceKey, sourceName, sourceUrl, closingAt, datePrecision,
+      publishedAt, lastSeenAt, documents, advertisements, matches, location, changes, amendmentFlag, deadlineBasis, deadlineWarning, detailWarning };
     const empty = { decision: 'in-review', reason: '', requirements: [] };
     const result = this.database().prepare(`INSERT INTO pursuits (id, tender, owner, updated_at, updated_by, review)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`)

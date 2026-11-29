@@ -150,6 +150,18 @@
 .mx-tabs button[aria-pressed='true'] { border-color: var(--line); background: var(--surface); color: var(--ink); font-weight: 650; }
 .mx-priority { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 14px; cursor: pointer; }
 .mx-priority input { width: 15px; height: 15px; accent-color: var(--blue); }
+.mx-notice-sort { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-size: 14px; }
+.mx-notice-sort select { min-height: 34px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--surface); }
+.mx-buyer-kind { display: inline-block; width: fit-content; color: var(--blue); font-size: 13px; font-weight: 650; }
+.mx-buyer-research { margin-top: 19px; padding-top: 15px; border-top: 1px solid var(--line); }
+.mx-buyer-research h3 { font-weight: 750; }
+.mx-buyer-research p { color: var(--muted); }
+.mx-buyer-research ul { display: flex; flex-wrap: wrap; gap: 7px 18px; padding: 0; margin: 8px 0 0; list-style: none; }
+.mx-buyer-contact { display: grid; gap: 5px; padding: 12px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--muted-surface); }
+.mx-buyer-contact header, .mx-buyer-contact-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 13px; }
+.mx-buyer-contact header { justify-content: space-between; margin-bottom: 3px; }
+.mx-buyer-contact h3 { font-weight: 750; }
+.mx-buyer-contact p { color: var(--muted); }
 
 .mx-queue-labels, .mx-tender {
   display: grid; grid-template-columns: minmax(190px, 2fr) minmax(120px, .75fr) minmax(120px, .7fr) 42px;
@@ -345,6 +357,7 @@
   .mx-queue-head, .mx-tender { padding-inline: 11px; }
   .mx-toolbar, .mx-filterbar { padding-inline: 11px; }
   .mx-toolbar { grid-template-columns: 1fr; }
+  .mx-notice-sort { margin-left: 0; }
   .mx-buyer-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-inline: 11px; }
   .mx-buyer-row > :first-child { grid-column: 1 / -1; }
   .mx-accounts-toolbar { padding-inline: 11px; }

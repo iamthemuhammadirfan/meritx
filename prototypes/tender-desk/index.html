@@ -9,7 +9,7 @@
   <title>MeritX Tender Desk</title>
   <link rel="stylesheet" href="/assets/heroui.bundle.css?v=hero-workspace-3">
   <link rel="stylesheet" href="/assets/workspace.css?v=hero-workspace-3">
-  <link rel="stylesheet" href="/assets/dashboard.css?v=accounts-1">
+  <link rel="stylesheet" href="/assets/dashboard.css?v=buyers-1">
   <script src="/assets/appearance.js?v=hero-workspace-3" defer></script>
   <script src="/assets/lucide-0.468.0.min.js" defer></script>
 </head>
@@ -43,7 +43,7 @@
       </header>
       <main class="mx-content" id="mx-main" tabindex="-1">
         <div class="mx-heading">
-          <div><h1 id="mx-page-title">Tender overview</h1><p class="mx-subtitle" id="mx-page-subtitle">Government, NGO and UN procurement notices, with Lahore first.</p></div>
+          <div><h1 id="mx-page-title">Tender overview</h1><p class="mx-subtitle" id="mx-page-subtitle">Government, private sector, NGO and UN procurement notices.</p></div>
           <div class="mx-heading-actions">
             <div class="mx-date"><i data-lucide="calendar-days" aria-hidden="true"></i><time id="mx-date"></time></div>
             <button type="button" class="button button--outline button--sm mx-refresh" id="mx-refresh"><i data-lucide="refresh-cw" aria-hidden="true"></i>Refresh feed</button>
@@ -81,7 +81,7 @@
           <div class="mx-toolbar">
             <label class="mx-search"><i data-lucide="search" aria-hidden="true"></i><input id="mx-search" type="search" aria-label="Search official tenders" placeholder="Search tenders, cities or services…"></label>
             <select id="mx-category" aria-label="Service area"><option value="relevant">MeritX service areas</option><option value="all">All collected notices</option><option>IT equipment</option><option>Networking</option><option>CCTV</option><option>Software</option><option>IT support</option></select>
-            <select id="mx-buyer-type" aria-label="Buyer type"><option value="all">All buyer types</option><option value="government">Government</option><option value="ngo">NGOs</option><option value="un">UN agencies</option></select>
+            <select id="mx-buyer-type" aria-label="Buyer type"><option value="all">All buyer types</option><option value="government">Government</option><option value="private">Private sector</option><option value="ngo">NGOs</option><option value="un">UN agencies</option></select>
           </div>
           <div class="mx-filterbar">
             <label class="mx-priority"><input id="mx-ads-only" type="checkbox"> With advertisement evidence</label>
@@ -89,6 +89,7 @@
               <button class="cursor-interaction" data-region="all" aria-pressed="true">All coverage</button><button class="cursor-interaction" data-region="Punjab" aria-pressed="false">Punjab</button><button class="cursor-interaction" data-region="Federal" aria-pressed="false">Federal</button>
             </div>
             <label class="mx-priority cursor-interaction"><input id="mx-lahore-first" type="checkbox" checked>Lahore first</label>
+            <label class="mx-notice-sort">Sort by<select id="mx-notice-sort"><option value="deadline">Deadline</option><option value="published">Newest published</option><option value="buyer">Buyer type</option></select></label>
           </div>
           <div class="mx-queue-labels" aria-hidden="true"><span>Notice</span><span>Source &amp; coverage</span><span>Deadline</span><span>Save</span></div>
           <div class="mx-results" id="mx-results"></div>
@@ -97,6 +98,18 @@
           <h2>Source coverage</h2><p>Collection status and freshness for each procurement source.</p>
           <div id="mx-pilot" class="mx-pilot" hidden></div>
           <div id="mx-source-list"></div>
+          <section class="mx-buyer-research" aria-labelledby="mx-buyer-research-title">
+            <h3 id="mx-buyer-research-title">Buyer directories and vendor portals</h3>
+            <p>Open a directory to find organizations. Use Accounts to track the buyers you want to approach.</p>
+            <ul>
+              <li><a href="https://www.pbc.org.pk/member-companies/members/" target="_blank" rel="noopener noreferrer">Pakistan Business Council members ↗</a></li>
+              <li><a href="https://aptma.org.pk/directory-2/" target="_blank" rel="noopener noreferrer">APTMA textile manufacturers ↗</a></li>
+              <li><a href="https://pakhumanitarianforum.org/phf-member/" target="_blank" rel="noopener noreferrer">Pakistan Humanitarian Forum members ↗</a></li>
+              <li><a href="https://apprenticeship.brightspyre.com/jobs?category=604" target="_blank" rel="noopener noreferrer">BrightSpyre tender listings ↗</a></li>
+              <li><a href="https://jazz.com.pk/registration-portal" target="_blank" rel="noopener noreferrer">Jazz supplier registration ↗</a></li>
+              <li><a href="https://www.ungm.org/public/Notice" target="_blank" rel="noopener noreferrer">UN Global Marketplace ↗</a></li>
+            </ul>
+          </section>
         </section>
         <section id="mx-pursuits-view" class="mx-panel" hidden aria-label="Shared bid reviews">
           <h2>Shared bid reviews</h2>
@@ -121,7 +134,7 @@
               <header class="mx-account-dialog-head"><h2 id="mx-account-dialog-title">Add account</h2></header>
               <fieldset class="mx-account-fields">
                 <label>Organization name<input name="name" maxlength="160" required autofocus></label>
-                <label>Organization type<select name="type"><option value="company">Private company</option><option value="ngo">NGO</option><option value="un">UN agency</option></select></label>
+                <label>Organization type<select name="type"><option value="company">Private organization</option><option value="ngo">NGO</option><option value="un">UN agency</option></select></label>
                 <label>City<input name="city" maxlength="100"></label>
                 <label>Procurement contact<input name="contact" maxlength="160"></label>
                 <label>Work email or phone<input name="contactDetails" maxlength="240"></label>
@@ -149,8 +162,8 @@
   </div>
 </div>
 <div id="mx-tender-sheet"></div>
-<script src="/assets/tender-details.bundle.js?v=pursuits-1" defer></script>
-<script src="/assets/accounts.js?v=accounts-1" defer></script>
-<script src="/assets/dashboard.js?v=accounts-1" defer></script>
+<script src="/assets/tender-details.bundle.js?v=buyers-1" defer></script>
+<script src="/assets/accounts.js?v=buyers-1" defer></script>
+<script src="/assets/dashboard.js?v=buyers-1" defer></script>
 </body>
 </html>

@@ -19,7 +19,7 @@ const TENDER_FIELDS = ['id', 'reference', 'sourceKey', 'title', 'buyer', 'region
   'sourceUrl', 'publishedAt', 'closingAt', 'datePrecision', 'procurementType',
   'amendmentFlag', 'detailUrl', 'detailVerifiedAt', 'deadlineWarning', 'detailWarning',
   'deadlineBasis', 'firstSeenAt', 'lastSeenAt', 'eligibility', 'listed', 'sourceName', 'sourceStatus',
-  'reviewStatus', 'newspaper', 'edition', 'page', 'ocrText', 'evidenceId', 'buyerType'];
+  'reviewStatus', 'newspaper', 'edition', 'page', 'ocrText', 'evidenceId', 'buyerType', 'canonicalId'];
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
@@ -45,6 +45,8 @@ function publicFeed(data) {
       advertisements: (item.advertisements ?? []).filter(isObject).map(ad => pick(ad, ['label', 'url', 'sourceUrl', 'reference'])),
       matches: (item.matches ?? []).filter(isObject).map(match => pick(match, ['category', 'keyword'])),
       location: pick(item.location, ['city', 'basis']),
+      ...(isObject(item.buyerDetails) ? { buyerDetails: pick(item.buyerDetails,
+        ['organizationName', 'websiteUrl', 'city', 'contactLabel', 'contactEmail', 'contactPhone', 'contactSourceUrl', 'registrationUrl']) } : {}),
       changes: (item.changes ?? []).filter(change => isObject(change) && isObject(change.fields)).slice(0, 5).map(change => ({
         recordedAt: change.recordedAt,
         fields: Object.fromEntries(Object.entries(change.fields)
