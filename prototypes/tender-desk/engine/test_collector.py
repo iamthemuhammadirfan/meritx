@@ -1,18 +1,27 @@
+import fcntl
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
 
-from collector import (classify, connect_db, infer_location, lums_document_fields, lums_epads_fields, merge_advertisements, parse_date, parse_federal, parse_iom,
+from collector import (classify, connect_db, infer_location, lums_document_fields, lums_epads_fields, merge_advertisements, parse_brightspyre, parse_date, parse_federal, parse_iom,
                        parse_islamic_relief, parse_ke, parse_pitb, parse_sbd, parse_shifa, parse_timer_deadline, parse_uol,
-                       preserve_buyer_type, publish_feed, safe_url, update_records, SOURCES)
+                       preserve_buyer_type, publish_feed, run, safe_url, update_records, SOURCES)
 
 
 class CollectorTests(unittest.TestCase):
     def test_relative_deadline_is_not_invented(self):
         self.assertIsNone(parse_date('2h 4m Left'))
         self.assertEqual(parse_date('Wednesday, November 18, 2026 03:30 PM'), '2026-11-18T15:30:00+05:00')
+
+    def test_collection_skips_when_the_existing_worker_holds_the_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            with (data_dir / 'collector.lock').open('w') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.assertEqual(run(data_dir), {'skipped': 'another collection is already running'})
+                self.assertFalse((data_dir / 'feed.json').exists())
 
     def test_federal_listing_uses_full_title_and_stable_reference(self):
         html = '''<table><tbody><tr><td>1</td><td>
@@ -87,6 +96,38 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(parse_iom(html.replace('Supply of laptops', 'Laptop supply'), source)[0]['id'], record['id'])
         with self.assertRaises(ValueError):
             parse_iom(html.replace('OPEN', 'Unknown status'), source)
+
+    def test_brightspyre_admits_procurement_posts_and_excludes_job_listings(self):
+        source = next(source for source in SOURCES if source['key'] == 'brightspyre-tenders')
+
+        def card(identity, title, category, kind='Tender', summary=''):
+            return f'''<article typeof="JobPosting">
+              <div property="title"><a class="title-job" href="/jobs/{identity}">{title}</a></div>
+              <span property="hiringOrganization"><span property="name">Example NGO</span></span>
+              <span property="occupationalCategory">{category}</span><span property="employmentType">{kind}</span>
+              <span property="datePosted">2026-11-29</span><span property="validThrough">2026-12-05</span>
+              <span property="addressLocality">Lahore</span><p property="description">{summary}</p>
+            </article>'''
+
+        html = ('<span class="font-twenty">4 openings</span>' +
+                card('AbC25', 'RFQ for laptops', 'Tender', summary='We are an international NGO.') +
+                card('abC25', 'Construction of a water tank', 'Tender', summary='Reference No: Tender No: EXAMPLE-01') +
+                card('jobs01', 'Procurement Officer', 'Purchasing &amp; Procurement', 'Full time', 'Experience working with tenders and RFQs.') +
+                card('jobs02', 'Procurement assistant', 'Tender', summary='Experience working with tenders and RFQs.'))
+        records, metadata = parse_brightspyre(html, source)
+        self.assertEqual(metadata, {'pagesChecked': 1, 'listingComplete': True})
+        self.assertEqual([record['procurementType'] for record in records], ['RFQ', 'Tender'])
+        self.assertEqual(len({record['id'] for record in records}), 2)
+        self.assertEqual(records[0]['buyer'], 'Example NGO')
+        self.assertEqual(records[0]['buyerType'], 'ngo')
+        self.assertEqual(records[0]['sourceUrl'], 'https://apprenticeship.brightspyre.com/jobs/AbC25')
+        self.assertEqual(records[0]['closingAt'], '2026-12-05')
+        self.assertEqual(records[0]['datePrecision'], 'date')
+        self.assertEqual(records[0]['location'], {'city': 'Lahore', 'basis': 'source'})
+        self.assertFalse(parse_brightspyre(html.replace('4 openings', '20 openings'), source)[1]['listingComplete'])
+        self.assertEqual(parse_brightspyre('<span class="font-twenty">0 openings</span>', source)[0], [])
+        with self.assertRaises(ValueError):
+            parse_brightspyre('<h1>Temporarily unavailable</h1>', source)
 
     def test_ngo_sources_preserve_exact_and_unknown_deadlines(self):
         source = next(source for source in SOURCES if source['key'] == 'ngo-islamic-relief')

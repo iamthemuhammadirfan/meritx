@@ -60,6 +60,7 @@
 }
 .mx-date svg, .mx-refresh svg { width: 15px; height: 15px; flex-shrink: 0; }
 .mx-refresh { white-space: nowrap; }
+.mx-collection-status { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
 
 .mx-jump {
   display: inline-flex; gap: 2px; max-width: 100%; padding: 3px; margin-bottom: 18px;

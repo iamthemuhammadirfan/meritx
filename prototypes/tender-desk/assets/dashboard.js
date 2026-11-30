@@ -18,7 +18,8 @@
     session = await response.json();
   } catch { root.textContent = 'Team access could not be checked. Reload this page to try again.'; return; }
   const storageKey = `meritx-tender-desk-team-v1-${session.user.id}`;
-  document.getElementById('mx-team-link').hidden = session.user.role !== 'admin';
+  const admin = session.user.role === 'admin';
+  document.getElementById('mx-team-link').hidden = !admin;
   $('#mx-account').textContent = session.user.name;
   $('#mx-avatar').textContent = session.user.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
   document.getElementById('mx-logout').addEventListener('click', async () => {
@@ -54,7 +55,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
   const publisherHosts = new Set(['epaper.dawn.com', 'e.dawn.com', 'e.jang.com.pk', 'www.express.com.pk', 'express.com.pk',
-    'islamic-relief.org.pk', 'shifafoundation.org', 'new.brightspyre.com', 'pakistan.iom.int',
+    'islamic-relief.org.pk', 'shifafoundation.org', 'new.brightspyre.com', 'apprenticeship.brightspyre.com', 'pakistan.iom.int',
     'ke.com.pk', 'lums.edu.pk', 'sahsol.lums.edu.pk', 'tenders.uol.edu.pk', 'uol.edu.pk']);
   function safeSourceAddress(value) {
     try {
@@ -394,6 +395,8 @@
     const buyerWorkspace = state.view === 'accounts' || state.view === 'buyers';
     badge.hidden = buyerWorkspace;
     $('#mx-refresh').hidden = buyerWorkspace;
+    $('#mx-collect').hidden = !admin || buyerWorkspace;
+    $('#mx-collection-status').hidden = !admin || buyerWorkspace || !$('#mx-collection-status').textContent;
     badge.dataset.health = error || degraded ? 'warning' : loading ? 'loading' : 'connected';
     const feedState = $('#mx-feed-state');
     feedState.hidden = loading || buyerWorkspace;
@@ -472,6 +475,43 @@
       if (root.childElementCount) render();
     }
   }
+  const collectButton = $('#mx-collect');
+  const collectStatus = $('#mx-collection-status');
+  const collectionMessages = {
+    running: 'Collecting notices from the scheduled sources…',
+    succeeded: 'Collection complete. The feed has been updated.',
+    partial: 'Feed updated. Some sources could not be checked. See Sources for details.',
+    busy: 'The collector is already running. Check the feed again shortly.',
+    failed: 'Collection failed. You can try again.',
+  };
+  function showCollection(message) {
+    collectStatus.textContent = message;
+    collectStatus.hidden = !message || ['accounts', 'buyers'].includes(state.view);
+  }
+  async function checkCollection(watching = false) {
+    try {
+      const { status, available } = await teamRequest('/api/collection', undefined, 'Collection status could not be checked.');
+      collectButton.disabled = !available || status === 'running';
+      showCollection(available ? collectionMessages[status] || '' : 'Collection is unavailable on this server.');
+      if (status === 'running') window.setTimeout(() => checkCollection(true), 3000);
+      else if (watching && ['succeeded', 'partial'].includes(status)) loadFeed();
+    } catch (failure) {
+      collectButton.disabled = false;
+      showCollection(failure.message || 'Collection status could not be checked.');
+    }
+  }
+  collectButton.addEventListener('click', async () => {
+    collectButton.disabled = true;
+    try {
+      await teamRequest('/api/collection', {}, 'Collection could not be started.');
+      showCollection(collectionMessages.running);
+      window.setTimeout(() => checkCollection(true), 1000);
+    } catch (failure) {
+      if (failure.status === 409) { checkCollection(true); return; }
+      collectButton.disabled = false;
+      showCollection(failure.message);
+    }
+  });
   const accountsView = globalThis.mountAccountsView($('#mx-accounts-view'), { request: teamRequest, pakistanDay, dateText, esc });
   const buyerDirectory = globalThis.mountBuyerDirectory($('#mx-buyers-view'), { request: teamRequest, esc, dateText, trackBuyer });
   function trackBuyer(buyer) {
@@ -532,6 +572,7 @@
   document.addEventListener('visibilitychange', refreshVisibleDesk);
   setInterval(refreshVisibleDesk, 300000);
   restore(); render(); loadFeed(); loadPursuits();
+  if (admin) checkCollection();
   if (state.view === 'accounts') accountsView.load();
   if (state.view === 'buyers') buyerDirectory.load();
 })();

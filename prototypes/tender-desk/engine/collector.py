@@ -34,7 +34,8 @@ AGENT = 'MeritXTenderDesk/1.0 (+https://tenders.meritxsc.com/)'
 ALLOWED_HOSTS = {'epads.gov.pk', 'www.epads.gov.pk', 'pa.epads.gov.pk',
                  'pitb.gov.pk', 'www.pitb.gov.pk', 'eproc.punjab.gov.pk', 'ep.punjab.gov.pk',
                  'epms.ppra.gov.pk', 'islamic-relief.org.pk', 'shifafoundation.org', 'pakistan.iom.int',
-                 'ke.com.pk', 'lums.edu.pk', 'sahsol.lums.edu.pk', 'tenders.uol.edu.pk'}
+                 'ke.com.pk', 'lums.edu.pk', 'sahsol.lums.edu.pk', 'tenders.uol.edu.pk',
+                 'apprenticeship.brightspyre.com'}
 MINIMUM_DELAYS = {'islamic-relief.org.pk': 10}
 PRESS_LIST = 'https://epms.ppra.gov.pk/public/tenders/active-tenders'
 PRESS_DETAIL = '/public/tenders/tender-details/'
@@ -44,6 +45,7 @@ IOM = 'https://pakistan.iom.int/procurement-opportunities'
 KE = 'https://ke.com.pk/suppliers/'
 LUMS = 'https://lums.edu.pk/procurement-tenders'
 UOL = 'https://tenders.uol.edu.pk/'
+BRIGHTSPYRE = 'https://apprenticeship.brightspyre.com/jobs?category=604'
 DATE_PATTERN = r'(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+[A-Za-z]+\s+\d{1,2},\s+\d{4}\s+\d{1,2}:\d{2}\s*[AP]M'
 RULES = {
     'IT equipment': r'\b(?:laptops?|desktops?|computers?|workstations?|servers?|printers?|toner cartridges?|scanners?|tablets?|it hardware|it equipment|san storage|data cent(?:er|re))\b',
@@ -86,6 +88,8 @@ SOURCES = [
      'url': UOL, 'coverage': 'The university’s IT vendor registration invitation and published procurement contacts.',
      'buyerDetails': {'websiteUrl': 'https://uol.edu.pk/', 'city': 'Lahore', 'registrationUrl': UOL,
                       'contactLabel': 'IT Services procurement', 'contactSourceUrl': UOL}},
+    {'key': 'brightspyre-tenders', 'name': 'BrightSpyre tenders', 'region': 'Pakistan',
+     'url': BRIGHTSPYRE, 'coverage': 'Procurement posts on the first page of BrightSpyre’s public Tender category.'},
 ]
 
 
@@ -807,6 +811,72 @@ def parse_uol(html, source):
     return [record]
 
 
+BRIGHTSPYRE_PROCUREMENT_TITLE = re.compile(
+    r'\b(?:request for (?:quotations?|proposals?|bids?)|invitation (?:for|to) (?:quotations?|bids?|tender)'
+    r'|(?:call for |tender )?expression of interest|tender invitation|(?:supply|procurement) of'
+    r'|pre[ -]?qualification of (?:suppliers|vendors))\b|^(?:RFQ|RFP|EOI|tender)\b', re.I)
+BRIGHTSPYRE_PROCUREMENT_TEXT = re.compile(
+    r'\btender (?:no\.?|reference(?: number)?)\s*:'
+    r'|\b(?:submit|submission of)\s+(?:(?:your|their|a|sealed|financial|technical)\s+)*(?:bids?|quotations?|proposals?)\b'
+    r'|\binvites?\s+(?:qualified |eligible |experienced )?(?:suppliers|vendors|firms)\b', re.I)
+
+
+def parse_brightspyre(html, source):
+    soup = BeautifulSoup(html, 'html.parser')
+    total = next((int(match[1]) for label in soup.select('.font-twenty')
+                  if (match := re.fullmatch(r'(\d+)\s+openings?', clean(label.get_text(' ', strip=True)), re.I))), None)
+    cards = soup.select('[typeof="JobPosting"]')
+    if total is None or (total > 0 and not cards):
+        raise ValueError('BrightSpyre tender listing could not be read')
+    records = {}
+    for card in cards:
+        def field(name):
+            node = card.select_one('[property="' + name + '"]')
+            return clean(node.get_text(' ', strip=True)) if node else ''
+
+        if field('occupationalCategory').casefold() != 'tender':
+            continue
+        link = card.select_one('[property="title"] a.title-job[href]')
+        title = re.sub(r'^Title:\s*', '', clean(link.get_text(' ', strip=True)), flags=re.I) if link else ''
+        summary = field('description')
+        if re.search(r'\b(?:vacanc(?:y|ies)|job openings?|career opportunities|job advertisements?)\b', title, re.I):
+            continue
+        if not (BRIGHTSPYRE_PROCUREMENT_TITLE.search(title) or
+                (field('employmentType').casefold() == 'tender' and BRIGHTSPYRE_PROCUREMENT_TEXT.search(summary))):
+            continue
+        url = urlsplit(urljoin(source['url'], link['href'])) if link else None
+        buyer = field('hiringOrganization').strip(' ,')
+        if not url or url.hostname != urlsplit(source['url']).hostname or not re.fullmatch(r'/jobs/[A-Za-z0-9_-]+', url.path) or not buyer:
+            raise ValueError('BrightSpyre procurement post is missing a buyer or source link')
+        identity = url.path.rsplit('/', 1)[-1]
+        closing = parse_date(field('validThrough'))
+        if not closing:
+            raise ValueError('BrightSpyre procurement post is missing its advertised deadline')
+        published = parse_date(field('datePosted'))
+        evidence = title + ' ' + summary
+        kind = ('RFQ' if re.search(r'\b(?:RFQ|(?:request|invitation) for quotations?)\b', evidence, re.I) else
+                'RFP' if re.search(r'\b(?:RFP|request for proposals?)\b', evidence, re.I) else
+                'EOI' if re.search(r'\b(?:EOI|expression of interest)\b', title, re.I) else 'Tender')
+        record = partner_record({**source, 'name': buyer, 'buyerType': None}, identity, title,
+                                published=published, closing=closing, procurement_type=kind)
+        record['sourceUrl'] = safe_url(url._replace(query='', fragment='').geturl())
+        location = infer_location(title, field('addressLocality'))
+        if location['basis'] == 'buyer':
+            location['basis'] = 'source'
+        record['location'] = location
+        if re.search(r'\b(?:international|local) NGO\b|\bnon[ -]?(?:governmental|profit) organi[sz]ation\b', summary, re.I):
+            record['buyerType'] = 'ngo'
+        elif re.search(r'\b(?:pvt\.?\)?|private)\s*(?:ltd\.?|limited)\b', buyer, re.I):
+            record['buyerType'] = 'private'
+        else:
+            record.pop('buyerType')
+        # BrightSpyre post identifiers are case-sensitive.
+        record['id'] = 'BRIGHTSPYRE-TENDERS-' + hashlib.sha256(identity.encode()).hexdigest()[:20]
+        records[identity] = record
+    complete = total == len(cards) and soup.select_one('.pagination a[href]') is None
+    return list(records.values()), {'pagesChecked': 1, 'listingComplete': complete}
+
+
 PARTNER_PARSERS = {'ngo-islamic-relief': parse_islamic_relief, 'ngo-shifa': parse_shifa, 'un-iom': parse_iom,
                    'private-ke': parse_ke, 'private-lums': parse_lums, 'private-uol': parse_uol}
 
@@ -941,6 +1011,8 @@ def run(data_dir, detail_limit=120):
                         records, metadata = collect_federal(client, db, now, detail_limit)
                     elif source['key'] == 'federal-print':
                         records, metadata = collect_press(client, now)
+                    elif source['key'] == 'brightspyre-tenders':
+                        records, metadata = parse_brightspyre(client.get(source['url']), source)
                     elif source['key'] in PARTNER_PARSERS:
                         records, metadata = collect_partner(client, source, db)
                     else:

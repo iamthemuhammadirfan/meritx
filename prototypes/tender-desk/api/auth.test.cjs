@@ -33,7 +33,7 @@ async function account(role = 'admin') {
   return { cookie: result.headers['set-cookie'][0].split(';')[0], csrf: result.json().csrf, user: result.json().user, invite };
 }
 test('anonymous visitors cannot read catalog, readiness, private images or team pages', async () => {
-  for (const url of ['/api/tenders', '/api/pursuits', '/api/accounts', '/api/buyers', '/readyz', '/api/auth/session', '/api/team', `/api/evidence/${'a'.repeat(64)}.png`]) assert.equal((await request(url)).status, 401, url);
+  for (const url of ['/api/tenders', '/api/pursuits', '/api/accounts', '/api/buyers', '/api/collection', '/readyz', '/api/auth/session', '/api/team', `/api/evidence/${'a'.repeat(64)}.png`]) assert.equal((await request(url)).status, 401, url);
   assert.equal((await request('/')).headers.location, '/login');
   assert.equal((await request('/team')).headers.location, '/login');
   assert.equal((await request('/login')).status, 200);
@@ -142,6 +142,52 @@ test('the private buyer directory exposes sourced company profiles through a rea
   assert.equal(head.text, '');
   assert.equal((await request('/api/buyers', { ...member, body: {} })).status, 405);
   assert.equal((await request('/data/buyers.json', member)).status, 404);
+});
+test('only an administrator can start a collection and simultaneous requests start one worker', async () => {
+  const admin = await account();
+  const member = await account('member');
+  const snapshot = path.join(dir, 'feed.json');
+  const collectorScript = path.join(dir, 'worker.cjs');
+  await fs.writeFile(collectorScript, `
+    const fs = require('node:fs');
+    const assert = require('node:assert/strict');
+    assert.equal(process.argv.length, 4);
+    assert.equal(process.argv[2], '--data-dir');
+    assert.equal(fs.realpathSync(process.argv[3]), fs.realpathSync(__dirname));
+    fs.appendFileSync(__dirname + '/runs', 'run\\n');
+    const wait = setInterval(() => {
+      if (!fs.existsSync(__dirname + '/finish')) return;
+      clearInterval(wait);
+      const feed = { schemaVersion: 1, generatedAt: new Date().toISOString(), sources: [], tenders: [] };
+      fs.writeFileSync(__dirname + '/pending.json', JSON.stringify(feed));
+      fs.renameSync(__dirname + '/pending.json', __dirname + '/feed.json');
+      console.log(JSON.stringify({ sources: [{ status: 'connected' }] }));
+    }, 10);
+    setTimeout(() => process.exit(1), 5000).unref();
+  `);
+  await new Promise(resolve => server.close(resolve));
+  server = createServer({ team, snapshot, collectorPython: process.execPath, collectorScript });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  port = server.address().port;
+  const collect = (user, body = {}) => request('/api/collection', { ...user, body });
+  assert.equal((await collect({})).status, 401);
+  assert.equal((await collect(member)).status, 403);
+  assert.equal((await request('/api/collection', member)).status, 403);
+  assert.equal((await collect({ cookie: admin.cookie })).status, 403);
+  assert.equal((await collect(admin, { source: 'https://example.test/' })).status, 400);
+  assert.deepEqual((await request('/api/collection', admin)).json(), { status: 'idle', available: true });
+  const results = await Promise.all([collect(admin), collect(admin)]);
+  assert.deepEqual(results.map(response => response.status).sort(), [202, 409]);
+  assert.equal((await request('/api/collection', admin)).json().status, 'running');
+  await fs.writeFile(path.join(dir, 'finish'), '');
+  let status = 'running';
+  for (let attempt = 0; status === 'running' && attempt < 100; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    status = (await request('/api/collection', admin)).json().status;
+  }
+  assert.equal(status, 'succeeded');
+  assert.equal(await fs.readFile(path.join(dir, 'runs'), 'utf8'), 'run\n');
+  assert.equal((await request('/api/tenders', admin)).status, 200);
 });
 test('activation is single-use and issues a secure cookie without storing plaintext credentials', async () => {
   const user = await account();

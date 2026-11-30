@@ -16,6 +16,8 @@ On development, the daily collector also reads Pakistan procurement listings fro
 
 The **Private sector** filter includes K-Electric's public supplier tenders, LUMS tender notices and the University of Lahore's IT vendor registration invitation. Sort by deadline, newest publication or buyer type. Where available, notice details show the original documents, procurement contact and its source, and supplier portal. **Track buyer** opens an account form prefilled from that evidence or opens the existing account. The Sources view also links to buyer directories and vendor portals for manual research.
 
+The BrightSpyre connector checks the first page of its public Tender category. It requires procurement wording as well as the category label and links to the original post. Use **All collected notices** to see categories beyond MeritX service areas. Posts with unclear buyer types remain under **All buyer types**.
+
 LUMS collection checks up to 16 public tender PDFs for publication and submission dates, using up to three pages per document. A failed document check retains the last verified dates for the same linked file. K-Electric publishes expiry dates without times on its supplier listing. University of Lahore records are labeled as vendor registration. Install the updated Python requirements before deploying this collector.
 
 Service matches use explainable title keywords for equipment, networking, CCTV, software and IT support. Electricity-grid networks and railway computer-based interlocking are excluded from these ordinary IT rules. A match is not an eligibility decision or a win prediction. Lahore in the title is distinguished from a buyer located in Lahore; buyer location does not establish the delivery site. Missing deadline times are not guessed.
@@ -50,7 +52,11 @@ Crawler policies are checked, requests are paced and bounded, and TLS verificati
 
 ## Daily schedule and checks
 
-Spaceship job **`job-01M7MABKDDTV1EMX9VMVRYTMRP`** is enabled. On 23 November 2026 its native `0 6 * * *` entry started at **16:00 Asia/Karachi** because the host was on **06:00 EST**. The intended schedule is **06:00 Asia/Karachi**. The [pilot runbook](../../docs/tender-newspaper-pilot.txt) describes the replacement hourly trigger and Pakistan-time checks for official and newspaper collection.
+The hourly Spaceship job invokes the official collector with `--scheduled`. The collector runs at **06:00 Asia/Karachi**. The [pilot runbook](../../docs/tender-newspaper-pilot.txt) describes the hourly trigger and Pakistan-time checks for official and newspaper collection.
+
+Administrators can use **Collect now** to launch the same Python collector against the live feed directory without the cron invocation’s `--scheduled` time gate. The collector’s existing file lock prevents overlapping runs. The dashboard reports progress and reloads the published feed when the run completes. **Refresh feed** reloads the current snapshot.
+
+The Node process uses `~/.meritx-tender-engine/venv/bin/python` and `~/.meritx-tender-engine/collector.py` by default. Set `MERITX_COLLECTOR_PYTHON` and `MERITX_COLLECTOR_SCRIPT` to the cron executable and script if they live elsewhere. The feed path must end in `feed.json`, and the collector account needs write access to that directory. The Collect now control is unavailable when its interpreter or script is missing.
 
 ```sh
 # Hosting: run manually
@@ -104,7 +110,7 @@ Python Selector's ordinary hosting interface is WSGI, whereas FastAPI/Uvicorn re
 After an explicit production release request:
 
 1. Follow the repository's development-to-main release rule, with passing validation. The marketing workflow excludes tenders and does not perform this subdomain cutover.
-2. Stage the authenticated app files listed in the pilot runbook in a private versioned application directory outside all document roots. No runtime npm install is needed. Keep collector state and the team store in the private engine directory.
+2. Stage the authenticated app files listed in the pilot runbook in a private versioned application directory outside all document roots. Include `api/collection.cjs` with the Node runtime. No runtime npm install is needed. Keep collector state and the team store in the private engine directory.
 3. Back up the current subdomain files and configuration privately. Record the old app mapping for rollback. Keep SQLite and collector backups separate.
 4. In **Setup Node.js App**, use Node 22 in Production mode, application root pointing at that private release, URL `tenders.meritxsc.com` with root URI `/`, startup file `app.cjs`. Set the full environment from the pilot runbook, including `MERITX_TEAM_PATH` and `MERITX_PUBLIC_ORIGIN`. Use the same account UID and bootstrap the administrator before starting the app.
 5. Preserve the subdomain's existing DNS and TLS. Preserve HTTPS redirect and public security headers, but retain the app manager's generated Passenger directives. Move the obsolete public index/assets/PHP files to the private release backup so stale static files cannot shadow the Node routes. The private app serves the new UI and assets. Verify manager registration on this specific subdomain; that public mapping has not been exercised by the loopback tests.

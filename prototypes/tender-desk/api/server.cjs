@@ -8,6 +8,7 @@ const { gzipSync } = require('node:zlib');
 const { TeamStore, AuthError, SESSION_MS } = require('./auth.cjs');
 const { PursuitStore, tenderId } = require('./pursuits.cjs');
 const { AccountStore } = require('./accounts.cjs');
+const { createCollection } = require('./collection.cjs');
 const buyerDirectory = require('../data/buyers.json');
 
 const MAX_FEED_BYTES = 12_000_000;
@@ -153,6 +154,8 @@ const CONTENT_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javasc
   '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
 
 function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.homedir(), '.meritx-tender-engine/data/feed.json'),
+  collectorPython = process.env.MERITX_COLLECTOR_PYTHON || path.join(os.homedir(), '.meritx-tender-engine/venv/bin/python'),
+  collectorScript = process.env.MERITX_COLLECTOR_SCRIPT || path.join(os.homedir(), '.meritx-tender-engine/collector.py'),
   frontend = path.resolve(__dirname, '..'), clock = Date.now,
   evidenceRoot = path.join(path.dirname(snapshot), 'newspapers/evidence'),
   team = new TeamStore(process.env.MERITX_TEAM_PATH || path.join(os.homedir(), '.meritx-tender-engine/team.json'), clock),
@@ -163,6 +166,7 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
   const store = new SnapshotStore(snapshot, clock);
   const pursuits = new PursuitStore(team.filename, clock);
   const accounts = new AccountStore(team.filename, clock);
+  const collection = createCollection({ python: collectorPython, script: collectorScript, snapshot });
   const assets = path.join(frontend, 'assets');
   const originUrl = new URL(publicOrigin);
   if (originUrl.protocol !== 'https:' && !(originUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(originUrl.hostname))) throw new Error('Team access requires HTTPS or a loopback preview');
@@ -186,11 +190,12 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
     } catch { return send(400, 'Invalid path'); }
     if (pathname === '/healthz') return json(200, { status: 'ok' });
     const accountsRoute = pathname === '/api/accounts';
+    const collectionRoute = pathname === '/api/collection';
     const pursuitRoute = pathname === '/api/pursuits' || pathname === '/api/pursuits/review';
-    const acceptsPost = accountsRoute || pursuitRoute || ['/api/auth/login', '/api/auth/activate', '/api/auth/logout', '/api/team/invite', '/api/team/disable'].includes(pathname);
+    const acceptsPost = accountsRoute || collectionRoute || pursuitRoute || ['/api/auth/login', '/api/auth/activate', '/api/auth/logout', '/api/team/invite', '/api/team/disable'].includes(pathname);
     const readOnly = ['GET', 'HEAD'].includes(request.method) && pathname !== '/api/pursuits/review';
     if (!readOnly && !(acceptsPost && request.method === 'POST')) {
-      const allow = accountsRoute || pathname === '/api/pursuits' ? 'GET, HEAD, POST' : acceptsPost ? 'POST' : 'GET, HEAD';
+      const allow = accountsRoute || collectionRoute || pathname === '/api/pursuits' ? 'GET, HEAD, POST' : acceptsPost ? 'POST' : 'GET, HEAD';
       return send(405, 'Method not allowed', { Allow: allow });
     }
     const secret = (request.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
@@ -208,7 +213,8 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
         }
         let input;
         try { input = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (!isObject(input)) throw new Error(); }
-        catch { return json(400, { error: pursuitRoute ? 'The bid review request could not be read.' : 'Enter valid account details.' }); }
+        catch { return json(400, { error: collectionRoute ? 'The collection request could not be read.'
+          : pursuitRoute ? 'The bid review request could not be read.' : 'Enter valid account details.' }); }
         if (pathname === '/api/auth/login' || pathname === '/api/auth/activate') {
           const remote = request.socket.remoteAddress || 'unknown'; // Never trust arbitrary forwarded IP headers.
           const result = pathname.endsWith('/login') ? await team.login(input.email, input.password, remote) : await team.activate(input.token, input.password, remote);
@@ -233,6 +239,11 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
           return json(200, { status: 'signed-out' }, { 'Set-Cookie': cookie('', 0) });
         }
         if (session.user.role !== 'admin') return json(403, { error: 'Administrator access is required.' });
+        if (collectionRoute) {
+          if (Object.keys(input).length) return json(400, { error: 'Collect now uses the scheduled collector settings.' });
+          const { httpStatus, ...result } = await collection.start();
+          return json(httpStatus, result);
+        }
         if (pathname === '/api/team/invite') {
           if (typeof input.email === 'string' && input.email.trim().toLowerCase() === session.user.email) return json(400, { error: 'Ask another administrator to reset your access. This screen cannot reset your own account.' });
           const result = await team.invite(input.email, input.name, input.role);
@@ -248,6 +259,8 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
       if (pathname === '/api/auth/session') return json(200, session);
       if (pathname === '/api/pursuits') return json(200, { pursuits: pursuits.list() });
       if (accountsRoute) return json(200, { accounts: accounts.list() });
+      if (collectionRoute) return session.user.role === 'admin'
+        ? json(200, await collection.read()) : json(403, { error: 'Administrator access is required.' });
       if (pathname === '/api/buyers') return json(200, buyerDirectory);
       if (/^\/api\/evidence\/[a-f0-9]{64}\.png$/.test(pathname)) {
         try {
@@ -269,7 +282,8 @@ function createServer({ snapshot = process.env.MERITX_FEED_PATH || path.join(os.
       if (pathname === '/team' && session.user.role !== 'admin') return send(403, 'Administrator access is required.');
     } catch (error) {
       const unavailable = accountsRoute ? 'Accounts are temporarily unavailable. Please try again shortly.'
-        : pursuitRoute ? 'Bid reviews are temporarily unavailable. Please try again shortly.' : 'Team access is temporarily unavailable. Please try again shortly.';
+        : pursuitRoute ? 'Bid reviews are temporarily unavailable. Please try again shortly.'
+          : collectionRoute ? 'Collection status is temporarily unavailable. Please try again shortly.' : 'Team access is temporarily unavailable. Please try again shortly.';
       return json(error instanceof AuthError ? error.status : 503, { error: error instanceof AuthError ? error.message : unavailable });
     }
     if (pathname === '/api/tenders' || pathname === '/readyz') {
